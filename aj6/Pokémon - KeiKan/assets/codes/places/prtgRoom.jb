@@ -158,10 +158,10 @@ run{
     continuing = 0;
     if [fromLoad == 0]{   // 새 게임: 흰 커튼이 걷히며 시작
         if[dis.idWidthmode == 1]{
-            dis.setObject([0, 0], "curtain2", [dis.displayX, dis.displayY + 250], "#ffffff");
+            dis.setObject([0, 0], "curtain2", [dis.displayX, dis.displayY * 1.35], "#ffffff");
         }
         else{
-            dis.setObject([0, dis.displayY/4 + 50], "curtain2", [dis.displayX, dis.displayY/2 + 100], "#ffffff");
+            dis.setObject([0, dis.displayY / 4 + dis.displayY * 0.035], "curtain2", [dis.displayX, dis.displayY / 2 + dis.displayY * 0.07], "#ffffff");
         }
         can.setUi("curtain2");   // 화면에 고정 (모바일에서 카메라가 플레이어 아래를 비춰 커튼이 화면 반만 가리던 것)
         dis.setObjLayer("curtain2", 96);
@@ -881,13 +881,13 @@ run{
     dis.setObjAlpha("camt", 0);
     seo.cam.default.follow("camt");
     if [dis.idWidthmode]{
-        seo.cam.default.setZoom(720/240);
+        seo.cam.default.setZoom(fc.camZ());
     }
     else{
-        dis.setObject([loadX, loadY - dis.displayY/16], "anchor", [100, 100], "#ffffff");
+        dis.setObject([loadX, loadY - dis.displayY / fc.camZ() / 4], "anchor", [100, 100], "#ffffff");
         dis.setParent() ("anchor") as ("prtg");
         dis.setObjAlpha("anchor", 0);
-        seo.cam.default.setZoom(4);
+        seo.cam.default.setZoom(fc.camZ());
     }
     fc.start(startX, startY);
     if [fromLoad == 0]{
@@ -915,10 +915,10 @@ run{
             //   → 필드 (맵 · 도구 · 사람 · 플레이어) 를 모두 지우고 타이틀로 — 이어하기는 방금 쓴 리포트의 위치 · 시각에서
             canMove = 0;
             if [dis.idWidthmode == 1]{
-                dis.setObject([0, 0], "warpblk", [dis.displayX, dis.displayY + 250], "#000000");
+                dis.setObject([0, 0], "warpblk", [dis.displayX, dis.displayY * 1.35], "#000000");
             }
             else{
-                dis.setObject([0, dis.displayY / 4 + 50], "warpblk", [dis.displayX, dis.displayY / 2 + 100], "#000000");
+                dis.setObject([0, dis.displayY / 4 + dis.displayY * 0.035], "warpblk", [dis.displayX, dis.displayY / 2 + dis.displayY * 0.07], "#000000");
             }
             can.setUi("warpblk");
             dis.setObjLayer("warpblk", 95);
@@ -1020,10 +1020,10 @@ run{
             storyGo = 0;
             canMove = 0;
             if [dis.idWidthmode == 1]{
-                dis.setObject([0, 0], "warpblk", [dis.displayX, dis.displayY + 250], "#000000");
+                dis.setObject([0, 0], "warpblk", [dis.displayX, dis.displayY * 1.35], "#000000");
             }
             else{
-                dis.setObject([0, dis.displayY / 4 + 50], "warpblk", [dis.displayX, dis.displayY / 2 + 100], "#000000");
+                dis.setObject([0, dis.displayY / 4 + dis.displayY * 0.035], "warpblk", [dis.displayX, dis.displayY / 2 + dis.displayY * 0.07], "#000000");
             }
             can.setUi("warpblk");
             dis.setObjLayer("warpblk", 95);
@@ -1627,13 +1627,12 @@ run{
             else{
                 sou.introPart("global", "trainerBattle", 17117, 100611);   // 트레이너 배틀 음악: trainerBattle.mp3 = 원본 (같은 곡을 9 번 넘게 이어 붙인 12 분 46 초) 의 앞 106 초만 (한 바퀴가 정확히 83494 밀리초가 되게 3.5 ppm 늘임) → 처음부터 재생 → 17.117 ~ 100.611 초 구간을 반복 (2026-11-20 최적화)
             }
-            var float call baseZ = 720 / 240;   // 지금 카메라 배율 (PC 3 · 모바일 4)
+            var float call baseZ = fc.camZ();   // 지금 카메라 배율 (화면 크기에 맞춤 · lib/fieldCam.jbl)
             if [dis.idWidthmode == 1]{
-                dis.setObject([0, 0], "bwhite", [dis.displayX, dis.displayY + 250], "#ffffff");
+                dis.setObject([0, 0], "bwhite", [dis.displayX, dis.displayY * 1.35], "#ffffff");
             }
             else{
-                baseZ = 4;
-                dis.setObject([0, dis.displayY / 4 + 50], "bwhite", [dis.displayX, dis.displayY / 2 + 100], "#ffffff");
+                dis.setObject([0, dis.displayY / 4 + dis.displayY * 0.035], "bwhite", [dis.displayX, dis.displayY / 2 + dis.displayY * 0.07], "#ffffff");
             }
             can.setUi("bwhite");
             dis.setObjLayer("bwhite", 90);
@@ -1644,8 +1643,8 @@ run{
                 var float call zNow = baseZ * (1 + 0.8 * zi / 85.0);
                 seo.cam.default.setZoom(zNow);
                 if [dis.idWidthmode == 0]{   // 모바일: 카메라는 플레이어 아래의 anchor 를 따라감 → 배율이 커지는 만큼 anchor 를 플레이어 쪽으로 당겨서, 플레이어가 화면의 같은 자리에 있는 채로 커지게 (플레이어 기준 클로즈업)
-                    dis.setObjPos("anchor", [obj.prtg.Xpos, obj.prtg.Ypos - dis.displayY / 16 * baseZ / zNow]);
-                    dis.setObjPos("camt", [camX, obj.prtg.Ypos - dis.displayY / 16 * baseZ / zNow]);
+                    dis.setObjPos("anchor", [obj.prtg.Xpos, obj.prtg.Ypos - dis.displayY / fc.camZ() / 4 * baseZ / zNow]);
+                    dis.setObjPos("camt", [camX, obj.prtg.Ypos - dis.displayY / fc.camZ() / 4 * baseZ / zNow]);
                 }
                 wait(20);
                 zi = zi + 1;
@@ -1655,7 +1654,7 @@ run{
             noCatch = 0;
             seo.cam.default.setZoom(baseZ);   // 카메라 · 화면을 원래대로
             if [dis.idWidthmode == 0]{
-                dis.setObjPos("anchor", [obj.prtg.Xpos, obj.prtg.Ypos - dis.displayY / 16]);
+                dis.setObjPos("anchor", [obj.prtg.Xpos, obj.prtg.Ypos - dis.displayY / fc.camZ() / 4]);
             }
             dis.setDisplayColor("#000000");   // 배틀이 바꾼 배경색을 방 색으로
             if [evoQ.length > 0]{   // 배틀에서 레벨이 오른 포켓몬: 진화 (lib/evoCore.jbl)
@@ -1967,10 +1966,10 @@ run{
         if [warp != 0]{
             canMove = 0;
             if [dis.idWidthmode == 1]{
-                dis.setObject([0, 0], "warpblk", [dis.displayX, dis.displayY + 250], "#000000");
+                dis.setObject([0, 0], "warpblk", [dis.displayX, dis.displayY * 1.35], "#000000");
             }
             else{
-                dis.setObject([0, dis.displayY / 4 + 50], "warpblk", [dis.displayX, dis.displayY / 2 + 100], "#000000");
+                dis.setObject([0, dis.displayY / 4 + dis.displayY * 0.035], "warpblk", [dis.displayX, dis.displayY / 2 + dis.displayY * 0.07], "#000000");
             }
             can.setUi("warpblk");
             dis.setObjLayer("warpblk", 95);

@@ -6,7 +6,7 @@ Use Canvas call can;
 func GenUiBox(float x, float y, float scalex, float scaley, string uuid, string content){
     dis.setupObject();
     dis.setObject([x, y], "%uuid%padding", [scalex, scaley], "#9fbfff");
-    dis.setObject([x, y], "%uuid%", [scalex - 10, scaley - 10], "#2f5f9f");
+    dis.setObject([x, y], "%uuid%", [scalex - 10 * min(dis.displayX, dis.displayY) / 720.0, scaley - 10 * min(dis.displayX, dis.displayY) / 720.0], "#2f5f9f");
     dis.setText([x, y], "%content%", "%uuid%content", scaley/3, false, "#ffffff");
     dis.setObjLayer("%uuid%content", 5);
     dis.setObjLayer("%uuid%", 4);

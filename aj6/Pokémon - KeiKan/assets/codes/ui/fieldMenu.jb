@@ -98,10 +98,11 @@ run{
             }
             // 맨 위: 날짜 · 시각 (화면 높이의 9%) — 그 아래가 메뉴 칸
             var float call hH = mH * 0.09;
+            var float call hFs = min(hH * 0.52, mW * 0.043);   // 글자 크기: 높이 비례 · 좁은 화면 (세로 · 모바일) 에서는 너비 비례로 줄여 날짜와 소지금이 겹치지 않게
             dis.setObject([mX, mY + mH / 2 - hH / 2], "fmhdr", [mW, hH], "#263f6b");
-            dis.setText([mX - mW / 2 + hH * 0.4, mY + mH / 2 - hH / 2 - hH * 0.05], tmc.text(), "fmhdrt", hH * 0.52, false, "#ffffff");
+            dis.setText([mX - mW / 2 + hH * 0.4, mY + mH / 2 - hH / 2 - hH * 0.05], tmc.text(), "fmhdrt", hFs, false, "#ffffff");
             dis.setTextNudge("fmhdrt", "left");
-            dis.setText([mX + mW / 2 - hH * 0.4, mY + mH / 2 - hH / 2 - hH * 0.05], replaceStr(lang[3845], "{m}", bg.comma(money)), "fmhdrm", hH * 0.52, false, "#ffe9a8");
+            dis.setText([mX + mW / 2 - hH * 0.4, mY + mH / 2 - hH / 2 - hH * 0.05], replaceStr(lang[3845], "{m}", bg.comma(money)), "fmhdrm", hFs, false, "#ffe9a8");
             dis.setTextNudge("fmhdrm", "right");
             can.setUi("fmhdr");
             can.setUi("fmhdrt");

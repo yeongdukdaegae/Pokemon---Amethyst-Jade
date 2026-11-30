@@ -22,18 +22,19 @@ run{
         dis.setupObject();
      //   dis.setObject([0, 0], "curtain", [dis.displayX, dis.displayY], "#000000");
     //    dis.setObjLayer("curtain", 15);
-        selectCoordx = [-225 | -225];
-        selectCoordY = [-60 | -180];
-        ug.GenUiBox(0, 0, 800, 600, "bsmain", "");
-        ug.GenUiBox(0, -60, 400, 100, "bseng", "English");
+        var float call k = dis.displayY / 720.0;   // 크기 · 자리는 화면 높이에 비례 (예전: 높이 720 고정)
+        selectCoordx = [-225 * k | -225 * k];
+        selectCoordY = [-60 * k | -180 * k];
+        ug.GenUiBox(0, 0, 800 * k, 600 * k, "bsmain", "");
+        ug.GenUiBox(0, -60 * k, 400 * k, 100 * k, "bseng", "English");
         dis.ascendObjLayer("bseng", 4);
-        ug.GenUiBox(0, -180, 400, 100, "bskor", "한국어");
+        ug.GenUiBox(0, -180 * k, 400 * k, 100 * k, "bskor", "한국어");
         dis.ascendObjLayer("bskor", 4);
-        dis.setText([0, 220], lang[3], "bslang", 30, false, "#ffffff");
+        dis.setText([0, 220 * k], lang[3], "bslang", 30 * k, false, "#ffffff");
         dis.setObjLayer("bslang", 10);
         setup("assets/codes/ui/menuSelection.jb");
         mag.importFile("assets/textures/ui/1/select.png") save as ("select");
-        dis.setObject([-225, -60], "select", [26, 30], "#ffffff");
+        dis.setObject([-225 * k, -60 * k], "select", [26 * k, 30 * k], "#ffffff");
         mag.setObjTexture("select", "select", [0, 0], [208, 240]);
         dis.setObjLayer("select", 11);
     //    dis.setObjAlpha("curtain", 0) for 2000;
@@ -95,18 +96,19 @@ run{
         dis.setupObject();
     //    dis.setObject([0, dis.displayY/2], "curtain", [dis.displayX, dis.displayY], "#000000");
      //   dis.setObjLayer("curtain", 15);
-        selectCoordx = [-275 | -275];
-        selectCoordY = [dis.displayY / 3 - 150 | dis.displayY / 6 - 30];
-        ug.GenUiBox(0, dis.displayY / 4, 600, 400, "bsmain", "");
-        ug.GenUiBox(0, dis.displayY / 3 - 150, 500, 80, "bseng", "English");
+        var float call k = dis.displayX / 720.0;   // 크기 · 자리는 화면 너비에 비례 (예전: 너비 720 고정)
+        selectCoordx = [-275 * k | -275 * k];
+        selectCoordY = [dis.displayY / 3 - 150 * k | dis.displayY / 6 - 30 * k];
+        ug.GenUiBox(0, dis.displayY / 4, 600 * k, 400 * k, "bsmain", "");
+        ug.GenUiBox(0, dis.displayY / 3 - 150 * k, 500 * k, 80 * k, "bseng", "English");
         dis.ascendObjLayer("bseng", 4);
-        ug.GenUiBox(0, dis.displayY / 6 - 30, 500, 80, "bskor", "한국어");
+        ug.GenUiBox(0, dis.displayY / 6 - 30 * k, 500 * k, 80 * k, "bskor", "한국어");
         dis.ascendObjLayer("bskor", 4);
-        dis.setText([0, dis.displayY / 3], lang[3], "bslang", 20, false, "#ffffff");
+        dis.setText([0, dis.displayY / 3], lang[3], "bslang", 20 * k, false, "#ffffff");
         dis.setObjLayer("bslang", 10);
         setup("assets/codes/ui/menuSelection.jb");
         mag.importFile("assets/textures/ui/1/select.png") save as ("select");
-        dis.setObject([-275, -60], "select", [26, 30], "#ffffff");
+        dis.setObject([-275 * k, -60 * k], "select", [26 * k, 30 * k], "#ffffff");
         mag.setObjTexture("select", "select", [0, 0], [208, 240]);
         dis.setObjLayer("select", 11);
       //  dis.setObjAlpha("curtain", 0) for 1000;
@@ -152,7 +154,7 @@ run{
                         dis.removeObj("bskor");
                         dis.removeObj("bskorpadding");
                         dis.removeObj("bskorcontent");
-                        dis.setObject([0, 0], "curtain", [1000, 1000], "#ffffff");
+                        dis.setObject([0, 0], "curtain", [dis.displayX * 2, dis.displayY * 2], "#ffffff");
                         sendto("assets/codes/places/prtgRoom.jb");
                     }
                 }

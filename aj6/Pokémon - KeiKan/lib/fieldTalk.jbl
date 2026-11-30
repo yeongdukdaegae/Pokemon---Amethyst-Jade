@@ -45,7 +45,7 @@ func open(string who){
     }
     ftTs = ftH / 6.2;
     dis.setObject([ftX, ftY], "fmsgbd", [ftW, ftH], "#9fbfff");
-    dis.setObject([ftX, ftY], "fmsgbg", [ftW - 10, ftH - 10], "#2f5f9f");
+    dis.setObject([ftX, ftY], "fmsgbg", [ftW - 10 * min(dis.displayX, dis.displayY) / 720.0, ftH - 10 * min(dis.displayX, dis.displayY) / 720.0], "#2f5f9f");
     can.setUi("fmsgbd");
     can.setUi("fmsgbg");
     dis.setObjLayer("fmsgbd", 80);
@@ -60,7 +60,7 @@ func open(string who){
         var float call nx = ftX - ftW / 2 + ftW * 0.03 + nw / 2;
         var float call ny = ftY + ftH / 2;
         dis.setObject([nx, ny], "fmsgnb", [nw, nh], "#9fbfff");
-        dis.setObject([nx, ny], "fmsgnf", [nw - 10, nh - 10], "#2f5f9f");
+        dis.setObject([nx, ny], "fmsgnf", [nw - 10 * min(dis.displayX, dis.displayY) / 720.0, nh - 10 * min(dis.displayX, dis.displayY) / 720.0], "#2f5f9f");
         dis.setObjPos("fmsgnt", [nx, ny - nh * 0.04]);
         can.setUi("fmsgnb");
         can.setUi("fmsgnf");
@@ -74,7 +74,7 @@ func open(string who){
         var float call px = ftX + ftW / 2 - ftW * 0.03 - pw / 2;
         var float call py = ftY + ftH / 2 + pw / 2 - ftH * 0.12;
         dis.setObject([px, py], "fmsgpb", [pw, pw], "#9fbfff");
-        dis.setObject([px, py], "fmsgpf", [pw - 10, pw - 10], "#24497a");
+        dis.setObject([px, py], "fmsgpf", [pw - 10 * min(dis.displayX, dis.displayY) / 720.0, pw - 10 * min(dis.displayX, dis.displayY) / 720.0], "#24497a");
         can.setUi("fmsgpb");
         can.setUi("fmsgpf");
         dis.setObjLayer("fmsgpb", 83);

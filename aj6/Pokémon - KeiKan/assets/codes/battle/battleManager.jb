@@ -508,9 +508,9 @@ run{
             nowpokeNum = nowPoke[1];
             nowPokeID = nowPoke[1] + 50;
             log("%nowPokeID%");
-            dis.setObject([0, 720/3.25 - 360], "ground", [dis.displayX, 1440/3.25], bgG1);   // 땅: 블랙 · 화이트의 평원처럼 누르스름한 풀색 (가까운 쪽이 진함)
-            dis.setObject([0, 720/2.875 - 360], "ground3", [dis.displayX, 1440/3], bgG3);
-            dis.setObject([0, 720/2.5 - 360], "ground2", [dis.displayX, 1440/2.75], bgG2);   // 먼 쪽 (밝음)
+            dis.setObject([0, dis.displayY / 3.25 - dis.displayY / 2], "ground", [dis.displayX, dis.displayY * 2 / 3.25], bgG1);   // 땅: 블랙 · 화이트의 평원처럼 누르스름한 풀색 (가까운 쪽이 진함)
+            dis.setObject([0, dis.displayY / 2.875 - dis.displayY / 2], "ground3", [dis.displayX, dis.displayY * 2 / 3], bgG3);
+            dis.setObject([0, dis.displayY / 2.5 - dis.displayY / 2], "ground2", [dis.displayX, dis.displayY * 2 / 2.75], bgG2);   // 먼 쪽 (밝음)
             dis.setObjLayer("ground2", -2);
             dis.setObjLayer("ground3", -1);
             nowPokeName = lang[nowPokeID];
@@ -526,13 +526,13 @@ run{
                 wildText = replaceStr(lang[3720], "{tr}", trFull);
                 wildText2 = lang[3721];
             }
-            dX = 0; dY = 1440 / 11 - 360; dW = dis.displayX - 40; dH = 1440 / 6.4;
+            dX = 0; dY = dis.displayY * 2 / 11 - dis.displayY / 2; dW = dis.displayX - 40 * dis.displayY / 720.0; dH = dis.displayY * 2 / 6.4;   // 크기 · 위치는 화면 높이에 비례 (예전: 높이 720 고정)
             dig.GenDialogue(dX, dY, dW, dH, "wildappeared", wildText, wildText2, "");
             log(wildText);
-            pfS = 390;
-            dis.setObject([dis.displayX/3.8, 170 - pfS * 0.3], "oppbase", [pfS * 0.8, pfS * 0.4], "#ffffff");   // 발판: 포켓몬 발밑 (그림보다 먼저 만들어 뒤에 깔림)
+            pfS = 390 * dis.displayY / 720.0;   // 상대 포켓몬 크기: 화면 높이의 390 / 720
+            dis.setObject([dis.displayX/3.8, 170 * dis.displayY / 720.0 - pfS * 0.3], "oppbase", [pfS * 0.8, pfS * 0.4], "#ffffff");   // 발판: 포켓몬 발밑 (그림보다 먼저 만들어 뒤에 깔림)
             mag.setObjTexture("oppbase", "platform", [0, 0], [200, 100]);
-            dis.setObject([dis.displayX/3.8, 170], "opppoke", [390, 390], "#ffffff");
+            dis.setObject([dis.displayX/3.8, 170 * dis.displayY / 720.0], "opppoke", [pfS, pfS], "#ffffff");
             mag.setObjTexture("opppoke", bc.frontTex(nowpokeNum), [0, 0], [96, 96]);
         }
         else{
@@ -541,8 +541,8 @@ run{
             nowpokeNum = nowPoke[1];
             nowPokeID = nowPoke[1] + 50;
             log("%nowPokeID%");
-            dis.setObject([0, dis.displayY/6.5], "ground", [720, dis.displayY/3.25], bgG1);   // 땅: 블랙 · 화이트의 평원처럼 누르스름한 풀색 (가까운 쪽이 진함)
-            dis.setObject([0, dis.displayY/5], "ground2", [720, dis.displayY/2.75], bgG2);   // 먼 쪽 (밝음)
+            dis.setObject([0, dis.displayY/6.5], "ground", [dis.displayX, dis.displayY/3.25], bgG1);   // 땅: 블랙 · 화이트의 평원처럼 누르스름한 풀색 (가까운 쪽이 진함)
+            dis.setObject([0, dis.displayY/5], "ground2", [dis.displayX, dis.displayY/2.75], bgG2);   // 먼 쪽 (밝음)
             dis.setObjLayer("ground2", -1);
             nowPokeName = lang[nowPokeID];
             log("%nowPokeName%");
@@ -557,16 +557,16 @@ run{
                 wildText = replaceStr(lang[3720], "{tr}", trFull);
                 wildText2 = lang[3721];
             }
-            dX = 0; dY = dis.displayY / 11; dW = 680; dH = dis.displayY / 6.4;
+            dX = 0; dY = dis.displayY / 11; dW = dis.displayX * 680 / 720.0; dH = dis.displayY / 6.4;
             dig.GenDialogue(dX, dY, dW, dH, "wildappeared", wildText, wildText2, "");
             log(wildText);
             // 상대 포켓몬: PC 와 같은 비율 — 배틀 화면 높이 (dis.displayY / 2) 를 PC 의 720 처럼 보고 맞춤
             //   크기 390 / 720 · 높이는 화면 아래에서 (170 + 360) / 720 지점 · 오른쪽 끝에서 10 안쪽
             var float call ps = 390 * dis.displayY / 1440 * 3 / 4.5;   // 모바일: 포켓몬 크기를 3 / 4.5 로
             pfS = ps;
-            dis.setObject([dis.displayX / 2 - ps / 2 - 10, (170 + 360) * dis.displayY / 1440 - ps * 0.3], "oppbase", [ps * 0.8, ps * 0.4], "#ffffff");   // 발판
+            dis.setObject([dis.displayX / 2 - ps / 2 - 10 * dis.displayX / 720.0, (170 + 360) * dis.displayY / 1440 - ps * 0.3], "oppbase", [ps * 0.8, ps * 0.4], "#ffffff");   // 발판
             mag.setObjTexture("oppbase", "platform", [0, 0], [200, 100]);
-            dis.setObject([dis.displayX / 2 - ps / 2 - 10, (170 + 360) * dis.displayY / 1440], "opppoke", [ps, ps], "#ffffff");
+            dis.setObject([dis.displayX / 2 - ps / 2 - 10 * dis.displayX / 720.0, (170 + 360) * dis.displayY / 1440], "opppoke", [ps, ps], "#ffffff");
             mag.setObjTexture("opppoke", bc.frontTex(nowpokeNum), [0, 0], [96, 96]);
         }
 
@@ -591,7 +591,7 @@ run{
         battleL = 0 - dis.displayX / 2;
         battleR = dis.displayX / 2;
         battleB = dY + dH / 2;
-        battleT = 360;
+        battleT = dis.displayY / 2;
         if [dis.idWidthmode == 0]{
             battleT = dis.displayY / 2;
         }
@@ -906,7 +906,7 @@ run{
         //   오른쪽 상자 = 가로 : 세로 = 4 : 3 고정 (오른쪽 끝 = 원래 상자의 오른쪽 끝) · 왼쪽 상자 = 남는 자리 - 간격 10
         wait(500);
         w3 = dH * 4 / 3;
-        w2 = dW - w3 - 10;
+        w2 = dW - w3 - 10 * min(dis.displayX, dis.displayY) / 720.0;
         msgS = dH / 6.2;   // 대화 글자 크기 (GenDialogue: 4 줄) · 글자 왼쪽 끝 (dX - dW / 2.2) ~ 줄인 왼쪽 상자 오른쪽 끝 - 여백
         msgW = (dX - dW / 2 + w2) - (dX - dW / 2.2) - dH * 0.12;
         dis.escParent("wildappearedc1");   // 글자는 제자리 (상자가 왼쪽으로 옮겨도 따라가지 않게)
@@ -915,10 +915,10 @@ run{
         dis.escParent("wildappearedc4");
         dis.setTxtContent("wildappearedc1", replaceStr(lang[14], "{poke}", myName));   // 두 줄: lang[14] · lang[15]
         dis.setTxtContent("wildappearedc2", replaceStr(lang[15], "{poke}", myName));
-        dis.setObjScale("wildappeared", [w2 - 10, dH - 10]) for 300;
+        dis.setObjScale("wildappeared", [w2 - 10 * min(dis.displayX, dis.displayY) / 720.0, dH - 10 * min(dis.displayX, dis.displayY) / 720.0]) for 300;
         dis.setObjScale("wildappearedpadding", [w2, dH]) for 300;
         dis.setObjPos("wildappeared", [dX - dW / 2 + w2 / 2, dY]) for 300;   // 왼쪽 끝 = dX - dW / 2 그대로
-        u.GenUiBox(dis.displayX / 2 + w3 / 2 + 10, dY, w3, dH, "battlemenu", "");   // 화면 오른쪽 밖에서
+        u.GenUiBox(dis.displayX / 2 + w3 / 2 + 10 * min(dis.displayX, dis.displayY) / 720.0, dY, w3, dH, "battlemenu", "");   // 화면 오른쪽 밖에서
         can.setUi("battlemenu");   // 배틀 UI: 화면에 고정 (자식도 같이)
         dis.setObjPos("battlemenu", [dX + dW / 2 - w3 / 2, dY]) for 300;            // 오른쪽 끝 = 원래 상자의 오른쪽 끝
         wait(300);
@@ -6770,10 +6770,10 @@ run{
         can.closeScene();   // 배틀 장면을 닫음 → 멈춰 둔 방이 멈춘 그 상태에서 이어서
         if [battleOver == 2]{   // 전멸: 검은 화면을 그대로 두고 방으로 → prtgRoom.jb 가 포켓몬센터로 옮긴 뒤 걷음 ("warpblk")
             if [dis.idWidthmode == 1]{
-                dis.setObject([0, 0], "warpblk", [dis.displayX, dis.displayY + 250], "#000000");
+                dis.setObject([0, 0], "warpblk", [dis.displayX, dis.displayY * 1.35], "#000000");
             }
             else{
-                dis.setObject([0, dis.displayY / 4 + 50], "warpblk", [dis.displayX, dis.displayY / 2 + 100], "#000000");
+                dis.setObject([0, dis.displayY / 4 + dis.displayY * 0.035], "warpblk", [dis.displayX, dis.displayY / 2 + dis.displayY * 0.07], "#000000");
             }
             can.setUi("warpblk");
             dis.setObjLayer("warpblk", 95);

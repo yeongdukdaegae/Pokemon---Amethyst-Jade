@@ -44,8 +44,8 @@ run{
     dis.setupObject();
     // 가로 · 세로 화면에 맞춘 크기 · 위치 — 리셋 안내는 시작 버튼 위 20 픽셀 (글자 사이 간격)
     if [dis.idWidthmode == 1]{
-        btnSize = 40;
-        btnY = -180;
+        btnSize = 40 * dis.displayY / 720.0;   // 화면 높이에 비례 (예전: 높이 720 고정)
+        btnY = -180 * dis.displayY / 720.0;
     }
     else{
         btnSize = dis.displayY / 36;
@@ -59,7 +59,7 @@ run{
     resetSize = btnSize * 0.7;
     dis.setText([0, btnY], lang[1], "startButton", btnSize, false, "#efefef");
     dis.setObjAlpha("startButton", 0);
-    dis.setText([0, btnY + btnSize / 2 + 20 + resetSize / 2], lang[7254], "resetButton", resetSize, false, "#9f9f9f");   // 리포트가 없으면: X = 리포트 불러오기 (파일)
+    dis.setText([0, btnY + btnSize / 2 + 20 * min(dis.displayX, dis.displayY) / 720.0 + resetSize / 2], lang[7254], "resetButton", resetSize, false, "#9f9f9f");   // 리포트가 없으면: X = 리포트 불러오기 (파일)
     dis.setObjAlpha("resetButton", 0);
     if [hasSave == 1]{   // 리포트가 있으면: Z = 불러오기 · X 길게 = 리포트 리셋
         dis.setTxtContent("startButton", lang[9]);

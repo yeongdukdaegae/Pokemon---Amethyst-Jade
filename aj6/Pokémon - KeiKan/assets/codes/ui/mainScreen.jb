@@ -19,7 +19,7 @@ run{
     dis.setDisplayColor("#000000");
     if(dis.idWidthmode == 1){
         log("width");
-        dis.setObject([0, 0], "jawlogo", [491, 171], "#ffffff");
+        dis.setObject([0, 0], "jawlogo", [491 * dis.displayY / 720.0, 171 * dis.displayY / 720.0], "#ffffff");   // 화면 높이에 비례
         dis.setObjAlpha("jawlogo", 0);
         mag.setObjTexture("jawlogo", "logo", [0, 0], [1964, 680]);
         wait(1300);
@@ -40,10 +40,10 @@ run{
         dis.setObject([0, -dis.displayY/4], "consolebar", [dis.displayX, dis.displayY/2], "#afafaf");
         setup("assets/codes/ui/consoleBar.jb");
         log("height");
-        dis.setObject([0, dis.displayY / 4], "jawlogo", [491, 171], "#ffffff");
+        dis.setObject([0, dis.displayY / 4], "jawlogo", [491 * dis.displayX / 720.0, 171 * dis.displayX / 720.0], "#ffffff");   // 화면 너비에 비례
         dis.setObjAlpha("jawlogo", 0);
         mag.setObjTexture("jawlogo", "logo", [0, 0], [1964, 680]);
-        dis.setObjScale("jawlogo", [491, 171]);
+        dis.setObjScale("jawlogo", [491 * dis.displayX / 720.0, 171 * dis.displayX / 720.0]);
         wait(1300);
         dis.setObjAlpha("jawlogo", 255) for 300;
         wait(3000);
