@@ -632,6 +632,14 @@ run{
     korLang[7534] = "우리 편 발밑에 끈적끈적네트가 깔렸다!";   // 장판 기술 (battleManager.jb)
     korLang[7535] = "{poke}(은)는 주변의 장판을 날려버렸다!";   // 장판 기술 (battleManager.jb)
     korLang[7536] = "양쪽 필드의 장판이 모두 사라졌다!";   // 장판 기술 (battleManager.jb)
+    korLang[7537] = "디스플레이";   // 설정 → 디스플레이 (fieldMenu.jb)
+    korLang[7538] = "해상도: 지금 {r}";   // 설정 → 디스플레이 (fieldMenu.jb)
+    korLang[7539] = "자동";   // 설정 → 디스플레이 (fieldMenu.jb)
+    korLang[7540] = "HD (720)";   // 설정 → 디스플레이 (fieldMenu.jb)
+    korLang[7541] = "FHD (1080)";   // 설정 → 디스플레이 (fieldMenu.jb)
+    korLang[7542] = "QHD (1440)";   // 설정 → 디스플레이 (fieldMenu.jb)
+    korLang[7543] = "해상도를 {r}(으)로 바꿨습니다.";   // 설정 → 디스플레이 (fieldMenu.jb)
+    korLang[7544] = "해상도를 {r}(으)로 바꿨습니다. 휴대폰에서는 게임을 다시 켜면 적용됩니다.";   // 설정 → 디스플레이 (fieldMenu.jb)
     korLang[7238] = "그래, 이것도 가져가렴.\n포켓몬을 잡을 때 쓰는 몬스터볼이란다.";
     korLang[7239] = "{item} {n}개를 받았다!";
     korLang[7240] = "관산마을 상점";

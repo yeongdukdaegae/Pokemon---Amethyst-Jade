@@ -629,6 +629,14 @@ run{
     engLang[7534] = "A sticky web has been laid out beneath your team!";   // 장판 기술 (battleManager.jb)
     engLang[7535] = "{poke} blew away the hazards around it!";   // 장판 기술 (battleManager.jb)
     engLang[7536] = "All hazards on both sides disappeared!";   // 장판 기술 (battleManager.jb)
+    engLang[7537] = "Display";   // 설정 → 디스플레이 (fieldMenu.jb)
+    engLang[7538] = "Resolution: {r}";   // 설정 → 디스플레이 (fieldMenu.jb)
+    engLang[7539] = "Auto";   // 설정 → 디스플레이 (fieldMenu.jb)
+    engLang[7540] = "HD (720)";   // 설정 → 디스플레이 (fieldMenu.jb)
+    engLang[7541] = "FHD (1080)";   // 설정 → 디스플레이 (fieldMenu.jb)
+    engLang[7542] = "QHD (1440)";   // 설정 → 디스플레이 (fieldMenu.jb)
+    engLang[7543] = "Resolution changed to {r}.";   // 설정 → 디스플레이 (fieldMenu.jb)
+    engLang[7544] = "Resolution changed to {r}. On phones it applies the next time you start the game.";   // 설정 → 디스플레이 (fieldMenu.jb)
     engLang[7238] = "Here, take these too.\nThey're Poké Balls, for catching Pokémon.";
     engLang[7239] = "You received {n} {item}s!";
     engLang[7240] = "Hillet Town Shop";

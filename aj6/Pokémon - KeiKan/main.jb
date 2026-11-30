@@ -5,7 +5,20 @@ Use DisPlayer call dis;
 Use Canvas call can;
 use soundMaster call sou;
 
+var public int call dispResol;   // 해상도 (설정 → 디스플레이 · 화면 짧은 쪽 단위 수 · 0 = 자동)
+
 run{
+    // 디스플레이 설정 (해상도): data/save/settings.json = [짧은 쪽 단위 수] — 실행할 때마다 0 (자동) 으로 시작하므로 여기서 적용
+    var compound call dsetD = [];
+    if [fileExists("data/save/settings.json")]{
+        loadJson("data/save/settings.json", "dsetD");
+        if [dsetD.length >= 1]{
+            dispResol = dsetD[1];
+            if [dispResol != 0]{
+                dis.setResol(dispResol);
+            }
+        }
+    }
     setup("assets/codes/loadManager.jb");   // 리포트 확인 · 언어 등 값만 불러옴 (이어하기는 타이틀에서)
     mag.importFile("assets/fonts/pokemon-dppt.ttf") save as ("font");
     mag.importFile("assets/sounds/sfx/ui/choose.mp3") save as ("choose");

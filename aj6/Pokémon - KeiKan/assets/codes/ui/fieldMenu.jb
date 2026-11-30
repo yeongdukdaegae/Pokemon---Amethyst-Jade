@@ -13,6 +13,8 @@ Use pokeInfo call pin;
 Use listUi call lu;
 Use pcCore call pcc;   // 메뉴의 PC (박스) · 포켓몬 메뉴의 박스로 보내기
 Use keyIn call ky;   // Z · X (스페이스 · Esc 도)
+Use SeongBin call seo;   // 해상도를 바꾸면 필드 카메라 배율을 다시 맞춤
+Use fieldCam call fc;
 
 // 필드 메뉴: 걸어 다닐 때 X 를 누르면 열림 (2 x 4 칸 · 포켓몬 교체 화면과 같은 모양) — 그동안은 못 움직임 · X 로 닫음
 //   맨 위에 날짜 · 시각 · 시간대 (timeCore.jbl 의 tmc.text · 왼쪽) · 소지금 (오른쪽)
@@ -41,7 +43,8 @@ var public matrix[8, 8] call selectUi;   // 가방 화면의 커서 (menuSelecti
 var public list call selectedBox;      // [가로 칸, 세로 칸]
 var public bit call isUi;
 var public bit call canMove;
-var public int call fmOpen;   // 1 = X 메뉴 (와 그 안의 포켓몬 · 가방 · 능력치 화면) 가 열려 있음 — lib/gymFly.jbl 이 바람 UI 를 숨김
+var public int call fmOpen;
+var public int call dispResol;   // 해상도 (화면 짧은 쪽 단위 수 · 0 = 자동 = 화면 픽셀 그대로) — main.jb 가 data/save/settings.json 에서 읽어 dis.setResol   // 1 = X 메뉴 (와 그 안의 포켓몬 · 가방 · 능력치 화면) 가 열려 있음 — lib/gymFly.jbl 이 바람 UI 를 숨김
 var public int call fmClock;   // 1 = 메뉴가 열려 있음 → timeManager.jb 가 맨 위의 날짜 · 시각 글자 (fmhdrt) 를 1 분마다 고침
 var public list call lang;
 var public int call money;          // 소지금 (맨 위 오른쪽에 보여 줌)
@@ -678,7 +681,7 @@ run{
                     loop [stLoop == 1]{
                         fm.panelShow(mX, mY, mW, mH, lang[3831], "");
                         fmLabels = [];
-                        fmLabels.add("");
+                        fmLabels.add(lang[7537]);   // 디스플레이 (왼쪽 위)
                         fmLabels.add(lang[7258]);
                         fmLabels.add(lang[7247]);
                         fmLabels.add(lang[7248]);
@@ -692,6 +695,41 @@ run{
                             fmPages.add(lang[7283]);
                             fm.pages(mX, mY, mW, mH, lang[7258]);
                             fm.panelHide();
+                        }
+                        else if [fmResult == 1]{   // 디스플레이: 지금은 해상도만 — 자동 (화면 그대로) · HD (짧은 쪽 720) · FHD (1080) · QHD (1440) · data/save/settings.json 에 남김 (main.jb 가 켤 때 적용)
+                            fm.panelHide();
+                            var list call rsV = [0, 720, 1080, 1440];
+                            var int call rsAt = rsV.find(dispResol);
+                            if [rsAt == 0]{
+                                rsAt = 1;
+                            }
+                            fm.panelShow(mX, mY, mW, mH, lang[7537], replaceStr(lang[7538], "{r}", lang[7538 + rsAt]));
+                            fmLabels = [];
+                            fmLabels.add(lang[7539]);
+                            fmLabels.add(lang[7540]);
+                            fmLabels.add(lang[7541]);
+                            fmLabels.add(lang[7542]);
+                            fmOff = [0, 0, 0, 0];
+                            fm.choice(mX, mY - mH * 0.14, mW, mH);   // "해상도: 지금 …" 글 아래에
+                            fm.panelHide();
+                            if [fmResult > 0] and [rsV[fmResult] != dispResol]{
+                                dispResol = rsV[fmResult];
+                                setJson("dset", [dispResol]);
+                                genJson("data/save/settings.json", "dset");
+                                log("해상도: " + dispResol);
+                                if [dis.idWidthmode == 1]{   // PC: 알린 뒤 바로 적용 → 메뉴를 닫아 새 크기로 다시 그림
+                                    fm.info(mX, mY, mW, mH, lang[7537], "", replaceStr(lang[7543], "{r}", lang[7538 + fmResult]), "");
+                                    fm.panelShow(mX, mY, mW, mH, lang[3831], "");   // 설정 루프가 끝나면 판을 지우므로 다시 만들어 둠
+                                    dis.setResol(dispResol);
+                                    seo.cam.default.setZoom(fc.camZ());
+                                    stLoop = 0;
+                                    stAct = 0;
+                                    open = 0;
+                                }
+                                else{   // 휴대폰: 조작부 등은 켤 때 한 번 그려서 → 다음에 켤 때부터
+                                    fm.info(mX, mY, mW, mH, lang[7537], "", replaceStr(lang[7544], "{r}", lang[7538 + fmResult]), "");
+                                }
+                            }
                         }
                         else{
                             stLoop = 0;
