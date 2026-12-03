@@ -49,9 +49,13 @@ async def main():
     if os.environ.get('IMPF'): pg.on('filechooser',lambda fc: asyncio.ensure_future(fc.set_files(os.environ['IMPF'])))
     errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
     await pg.add_init_script(CLOCK.replace('__SPEED__',str(SPD[0])))
+    if os.environ.get('CPU'):   # CPU=6: CPU 를 6 배 느리게 (휴대폰 흉내 · Chrome DevTools)
+      cdp=await pg.context.new_cdp_session(pg); await cdp.send('Emulation.setCPUThrottlingRate',{'rate':float(os.environ['CPU'])})
     await pg.add_init_script("delete window.showOpenFilePicker;delete window.showSaveFilePicker;window.__lt=[];try{new PerformanceObserver(l=>{for(const e of l.getEntries())window.__lt.push([Math.round(e.startTime),Math.round(e.duration)])}).observe({type:'longtask',buffered:true})}catch(e){}")
     # SND=1: 소리 재생 기록 (AudioBufferSourceNode.start 마다 [시각 ms, 길이 s] · 디코드 실패 수) → 끝에 SND 줄로 찍음
     if os.environ.get('SND'): await pg.add_init_script("window.__snd=[];window.__sndErr=0;(()=>{const st=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...a){try{window.__snd.push([Math.round(performance.now()),this.buffer?+this.buffer.duration.toFixed(2):0])}catch(e){};return st.apply(this,a)};const dc=BaseAudioContext.prototype.decodeAudioData;BaseAudioContext.prototype.decodeAudioData=function(b,ok,er){const p=dc.call(this,b,ok,er);if(p&&p.catch)p.catch(()=>{window.__sndErr++});return p}})()")
+    # FT=1: 화면 프레임 간격 (requestAnimationFrame) 을 기록 → 끝에 FRAMES 줄 (프레임 수 · 평균 · 95% · 최대 · 25ms 넘는 수 · 50ms 넘는 수)
+    if os.environ.get('FT'): await pg.add_init_script("window.__ft=[];(()=>{let p=0;const r=window.requestAnimationFrame.bind(window);const f=t=>{if(p)window.__ft.push(t-p);p=t;r(f)};r(f)})()")
     await pg.goto('file://'+os.path.abspath(os.environ.get('JB','JawBreaker.html'))+''); await pg.wait_for_timeout(300)
     await pg.set_input_files('#filein',TT+'.zip')
     for q in range(100):
@@ -104,5 +108,6 @@ async def main():
       await key(K.get(k,k.lower()),ms); await w(350)
     await w(800); await shot('end'); print('LONGTASKS',await pg.evaluate('window.__lt'))
     if os.environ.get('SND'): print('SND',await pg.evaluate('[window.__sndErr,window.__snd.slice(-12)]'))
+    if os.environ.get('FT'): print('FRAMES',await pg.evaluate("(()=>{const a=window.__ft.slice(-1500).sort((x,y)=>x-y);if(!a.length)return 0;const n=a.length;return [n,+(a.reduce((x,y)=>x+y,0)/n).toFixed(1),+a[Math.floor(n*0.95)].toFixed(1),+a[n-1].toFixed(1),a.filter(x=>x>25).length,a.filter(x=>x>50).length]})()"))
     L=await log(); print([l for l in L.split('\n') if any(x in l for x in os.environ.get('GREP','✖|맵|단차|야생|트레이너|보스').split('|'))][-14:]); print('ERR',[l for l in L.split('\n') if '✖' in l][:3], errs[:2])
 asyncio.run(main())

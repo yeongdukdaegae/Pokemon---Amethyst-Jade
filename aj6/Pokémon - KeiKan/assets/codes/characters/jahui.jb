@@ -3,7 +3,9 @@ Use Canvas call can;
 Use DisPlayer call dis;
 Use Magellan call mag;
 Use colliders call col;
-Use keyIn call ky;   // Z (스페이스 도) = 달리기
+Use keyIn call ky;
+Use fieldCam call fc;   // 카메라를 매 프레임 플레이어에 맞춤 (prtgRoom.jb 의 큰 반복은 느린 기기에서 여러 프레임에 한 번 돌아 화면이 덜컥거렸음)
+var public int call camPan;   // Z (스페이스 도) = 달리기
 
 var public float call speed;
 var public int call direction;
@@ -69,6 +71,9 @@ run{
             }
             col.setVelocityX("", 64 * speed * mul * mx);
             col.setVelocityY("", 64 * speed * mul * my);
+        }
+        if [camPan == 0]{   // 카메라: 움직일 수 있는 동안은 여기서 매 프레임 (못 움직일 때는 prtgRoom.jb 가)
+            fc.update(obj.prtg.Xpos, obj.prtg.Ypos);
         }
         dis.waitF(1);
     }

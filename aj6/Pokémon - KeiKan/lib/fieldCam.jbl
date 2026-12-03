@@ -16,7 +16,8 @@ var public float call camX;   // 지금 카메라가 보는 곳
 var public float call camY;
 var public int call camPan;   // 1 = 경계를 넘어 화면이 덮인 중
 var public bit call canMove;
-var public int call camSide;  // 0 = 끝 없음 · 1 = 마을 쪽 · 2 = 1번도로 쪽
+var public int call camSide;
+var public int call camKid;   // 1 = camt 가 플레이어 (prtg) 의 자식 → 물리 (초당 250 번) 로 플레이어와 함께 움직여 카메라가 덜컥거리지 않음 · 맵 끝에 막히면 떼어 냄  // 0 = 끝 없음 · 1 = 마을 쪽 · 2 = 1번도로 쪽
 
 // 카메라 배율: 화면 크기에 맞춰 늘 같은 넓이 (세계 좌표) 가 보이게 — 가로 화면 = 높이 240 · 세로 화면 (모바일) = 너비 180 (예전: 화면 짧은 쪽 720 단위일 때 3 · 4)
 func float camZ(){
@@ -28,6 +29,7 @@ func float camZ(){
 
 func start(float px, float py){
     camSide = 0;
+    camKid = 0;   // camt 를 새로 만든 뒤 (아직 부모 없음)
     camPan = 0;
     camX = px;
     camY = py;
@@ -194,7 +196,7 @@ func update(float px, float py){
             camX = goalX(px);
             camY = py;
             if [dis.idWidthmode == 0]{
-                camY = py - dis.displayY / 16;
+                camY = py - dis.displayY / camZ() / 4;   // 모바일: 플레이어가 보이는 높이의 1/4 아래쪽에
             }
             dis.setObjPos("camt", [camX, camY]);
             dis.waitF(1);
@@ -207,10 +209,23 @@ func update(float px, float py){
         camSide = side;
     }
     camX = goalX(px);
-    camY = py;
+    var float call cy0 = py;
     if [dis.idWidthmode == 0]{
-        camY = py - dis.displayY / 16;
+        cy0 = py - dis.displayY / camZ() / 4;   // 모바일: 플레이어가 보이는 높이의 1/4 아래쪽에
     }
-    camY = goalY(camY);
+    camY = goalY(cy0);
     dis.setObjPos("camt", [camX, camY]);
+    // 맵 끝에 막히지 않았으면 camt 를 플레이어의 자식으로: 스크립트가 늦게 돌아도 (느린 기기) 물리 틱마다 플레이어와 같이 움직임 · 막히면 떼어 내서 그 자리에 둠
+    if [abs(camX - px) < 0.01] and [abs(camY - cy0) < 0.01]{
+        if [camKid == 0]{
+            dis.setParent() ("camt") as ("prtg");
+            camKid = 1;
+        }
+    }
+    else{
+        if [camKid == 1]{
+            dis.escParent("camt");
+            camKid = 0;
+        }
+    }
 }

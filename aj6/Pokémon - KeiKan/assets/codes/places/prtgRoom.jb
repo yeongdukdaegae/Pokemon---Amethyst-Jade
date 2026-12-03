@@ -21,6 +21,7 @@ Use healCore call hc;   // 전멸 뒤 포켓몬센터에서 모두 회복
 
 var public int call battleForm;   // 1 야생 · 2 트레이너
 var public int call trainerId;    // 트레이너 배틀의 상대 (1 = 챔피언 난천)
+var public int call camPan;   // 1 = 마을 ↔ 1번도로 화면 전환 중 (lib/fieldCam.jbl)
 var public int call place;
 var float call startX;
 var float call startY;
@@ -2705,7 +2706,9 @@ run{
             canMove = 1;
         }
         fn.depth(obj.prtg.Ypos);   // 사람과 플레이어의 앞뒤
-        fc.update(obj.prtg.Xpos, obj.prtg.Ypos);   // 카메라
+        if [canMove == 0] and [camPan == 0]{   // 카메라: 못 움직이는 동안 (장면 · 순간이동 등) 만 여기서 — 걷는 동안은 characters/jahui.jb 가 매 프레임 · 마을 ↔ 1번도로 화면 전환 중 (camPan) 에는 하지 않음
+            fc.update(obj.prtg.Xpos, obj.prtg.Ypos);
+        }
         dis.waitF(1);
     }
 }
