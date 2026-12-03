@@ -86,16 +86,16 @@ run{
     mag.importFile("assets/sounds/bgm/1/viridianForest.mp3") save as ("forest");   // 보라매숲 (『하트골드 · 소울실버』 상록숲 · 처음부터 끝까지 반복)
     mag.importFile("assets/sounds/bgm/1/evolution.mp3") save as ("evolution");   // 진화 중
     mag.importFile("assets/sounds/bgm/1/evolved.mp3") save as ("evolved");       // 진화 축하 · 포켓몬을 잡았을 때 (한 번)
-    mag.importFile("assets/maps/room_1.tl") save as ("room1");
-    mag.importFile("assets/maps/road_1.tl") save as ("road1");   // 방 문 밖의 돌 벽돌 길
-    mag.importFile("assets/maps/center_1.tl") save as ("center1");   // 관산마을 포켓몬센터 안
-    mag.importFile("assets/maps/lab_1.tl") save as ("lab1");   // 경한대 직속 연구소 안
-    mag.importFile("assets/maps/mart_1.tl") save as ("mart1");   // 관산마을 상점 안
-    mag.importFile("assets/maps/boramae_1.tl") save as ("boramae1");   // 보라매숲 (1번도로 서쪽 끝에서 · 지금은 입구 쪽만)
-    mag.importFile("assets/maps/road1w_1.tl") save as ("road1w");   // 1번도로 서쪽 (보라매숲 서쪽 출구 너머 · 12 칸)
-    mag.importFile("assets/maps/yupung_1.tl") save as ("yupung1");
-    mag.importFile("assets/maps/gym_lobby_1.tl") save as ("gymlobby1");
-    mag.importFile("assets/maps/gym_1.tl") save as ("gym1");   // 유풍체육관 안 (하늘 위 발판)   // 유풍체육관 로비 (접수처 · 도전 신청 단말기)   // 유풍시티 (지금은 곧은 벽돌 길만)
+    mag.importFile("assets/maps/room_1_f.tl") save as ("room1");
+    mag.importFile("assets/maps/road_1_f.tl") save as ("road1");   // 방 문 밖의 돌 벽돌 길
+    mag.importFile("assets/maps/center_1_f.tl") save as ("center1");   // 관산마을 포켓몬센터 안
+    mag.importFile("assets/maps/lab_1_f.tl") save as ("lab1");   // 경한대 직속 연구소 안
+    mag.importFile("assets/maps/mart_1_f.tl") save as ("mart1");   // 관산마을 상점 안
+    mag.importFile("assets/maps/boramae_1_f.tl") save as ("boramae1");   // 보라매숲 (1번도로 서쪽 끝에서 · 지금은 입구 쪽만)
+    mag.importFile("assets/maps/road1w_1_f.tl") save as ("road1w");   // 1번도로 서쪽 (보라매숲 서쪽 출구 너머 · 12 칸)
+    mag.importFile("assets/maps/yupung_1_f.tl") save as ("yupung1");
+    mag.importFile("assets/maps/gym_lobby_1_f.tl") save as ("gymlobby1");
+    mag.importFile("assets/maps/gym_1_f.tl") save as ("gym1");   // 유풍체육관 안 (하늘 위 발판)   // 유풍체육관 로비 (접수처 · 도전 신청 단말기)   // 유풍시티 (지금은 곧은 벽돌 길만)
     mag.importFile("assets/sounds/bgm/1/yupungCity.mp3") save as ("yupungCity");   // 유풍시티 (제작자 제공)
     mag.importFile("assets/sounds/bgm/1/trainerBattle.mp3") save as ("trainerBattle");
     mag.importFile("assets/sounds/bgm/1/gymLeader.mp3") save as ("gymLeader");   // 관장 배틀 (유풍체육관 휴린 · prtgRoom.jb 가 한 바퀴 구간을 반복)

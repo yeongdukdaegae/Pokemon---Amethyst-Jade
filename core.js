@@ -97,9 +97,18 @@ const RETS={v:undefined};
 // goTo(줄); — 그 줄의 문장으로 넘어감. 지금 블록부터 바깥 블록 쪽으로 그 줄을 찾음 (못 찾고 빠져나가면 이 메시지가 오류로)
 class JBGoto extends JBError{constructor(to,n){super(`goTo(${to}): ${to}번째 줄의 문장을 찾을 수 없습니다 — 지금 있는 블록이나 그 바깥 블록의 문장으로만 갈 수 있습니다 (안쪽 블록 · 다른 함수 · 다른 run 으로는 못 감)`,n.line,n.file);this.to=to;}}   // return(값); — 값을 돌려주는 함수에서 빠져나감
 const DIS_ID='DisPlayer';   // 내장 디스플레이 라이브러리 id
+const OJE_ID='obJector';   // 3D 내장 라이브러리 (0.9.2 · DisPlayer 의 형제 · 같이 못 씀 · 2D 는 UI 로만) — 실행기 check.c 의 OJE_FUNCS 와 같음
+const OJE_FUNCS={setCube:{params:['mat13','mat13','string','color']},setSphere:{params:['mat13','mat13','string','color']},setPlane:{params:['mat13','mat13','string','color']},
+  setMesh:{params:['mat13','mat13','string','compound','compound','color']},setModel:{params:['mat13','mat13','string','string']},setCamera:{params:['mat13','mat13']},setFov:{params:['float']},
+  orbitCamera:{params:['float','float','float']},orbitDrag:{params:['bit']},setLight:{params:['mat13','float']},setAmbient:{params:['float']},setObjLight:{params:['string','float','color']},setPoint:{params:['string','mat13']},setModelPos:{params:['string','mat13']},
+  moveModel:{params:['string','mat13','int']},rotateModel:{params:['string','mat13','int']},setRotation:{params:['string','mat13']},setModelScale:{params:['string','mat13']},setRenderMode:{params:['string']},setRenderDistance:{params:['int']},
+  moveEase:{params:['string','mat13','int']},setPanel:{params:['any','any','string','color']},setPolyPanel:{params:['mat12','mat12','mat12','mat12','string','color']}};
+let OJE_GEN=0;   // obJector: 실행마다 하나 (지난 실행의 프레임 반복이 새 실행의 화면을 건드리지 않게)
+const OBJ_RE=/\.obj$/i;   // 3D 모델 (obJector · mag.importFile)
+const usesDisp=m=>{const v=Object.values(m.uses);return v.includes(DIS_ID)||v.includes(OJE_ID);};   // DisPlayer 또는 obJector (형제)
 const DIS_FUNCS={waitF:{params:['int']},setDisplay:{params:[]},setDisplayColor:{params:['string']},setFont:{params:['string']},setupObject:{params:[]},
   setObject:{params:['mat12','string','mat12','color']},setObjScale:{params:['string','mat12']},setObjPos:{params:['string','mat12']},
-  getVar:{params:['string','string']},moveObj:{params:['string']},
+  getVar:{params:['string','string']},moveObj:{params:['string']},moveEase:{params:['string','mat12','int']},
   setText:{params:['mat12','string','string','float','bit','color']},nudgeObj:{params:['string','mat12','float','float']},setTextNudge:{params:['string','string']},setObjNudge:{params:['string','string']},
   enableScreenScale:{params:[]},disableScreenScale:{params:[]},setResol:{params:['int']},setParent:{params:[]},setLink:{params:['string','string']},removeObj:{params:['string']},cloneObj:{params:['string','string']},
   escParent:{params:['string']},splitParent:{params:['string']},setObjLayer:{params:['string','int']},ascendObjLayer:{params:['string','int']},setTxtContent:{params:['string','string']},tagObj:{params:['string','string']},
@@ -109,17 +118,23 @@ const DIS_FUNCS={waitF:{params:['int']},setDisplay:{params:[]},setDisplayColor:{
 // 'for ms' 로 시간을 들여 바뀌는 명령 (moveObj 처럼 다 바뀌면 다음 줄)
 const TWEEN_SET=new Set(['setObjPos','setObjScale','setObjAlpha','setObjColor','setObjOverlay']);
 // id 란에 "<태그>" 를 쓸 수 있는 명령: 명령 → id 가 몇 번째 값인지
-const TAG_ARG={setTextNudge:0,setObjNudge:0,setObject:1,setText:2,setObjScale:0,setObjPos:0,moveObj:0,nudgeObj:0,removeObj:0,escParent:0,splitParent:0,
-  setObjLayer:0,ascendObjLayer:0,tagObj:0,getVar:0,setObjCyl:1,setObjAlpha:0,setObjColor:0,setObjOverlay:0,setGlow:0,rotateObj:0,setObjTexture:0,wearTexture:0,applyAnime:0,runAnime:0,breakAnime:0,setTxtContent:0,disableObj:0,enableObj:0,setExistableScene:1,setasButton:0,setUi:0,bindInput:0,setLink:0,setVelocity:0,setVelocityX:0,setVelocityY:0,setAnchor:0,setCollider:2,setColider:2,setTrigger:2};
+const TAG_ARG={setTextNudge:0,setObjNudge:0,setObject:1,setText:2,setObjScale:0,setObjPos:0,moveObj:0,moveEase:0,nudgeObj:0,removeObj:0,escParent:0,splitParent:0,
+  setObjLayer:0,ascendObjLayer:0,tagObj:0,getVar:0,setObjCyl:1,setObjAlpha:0,setObjColor:0,setObjOverlay:0,setGlow:0,rotateObj:0,setObjTexture:0,wearTexture:0,rotateTexture:0,applyAnime:0,runAnime:0,breakAnime:0,setTxtContent:0,disableObj:0,enableObj:0,setExistableScene:1,setasButton:0,setUi:0,bindInput:0,setLink:0,setVelocity:0,setVelocityX:0,setVelocityY:0,setAnchor:0,setCollider:2,setColider:2,setTrigger:2};
 const hget=(o,k)=>Object.hasOwn(o,k)?o[k]:undefined;   // 이름표 객체 조회 — 'constructor' 같은 이름이 기본 속성으로 잡히지 않게
 const isTagId=v=>typeof v==='string'&&v.length>2&&v[0]==='<'&&v[v.length-1]==='>';
 // Canvas — DisPlayer 의 하위 내장 라이브러리 (입력)
 const CAN_ID='Canvas';
 // jaw.now… — 지금 시각 (이 컴퓨터의 시간대) · 읽을 때마다 새로 · nowDay = 요일 (0 일 · 1 월 … 6 토) · nowTime = 1970-01-01 UTC 부터의 초 (소수 = 밀리초)
-const JAW_VARS=new Map([['nowYear','int'],['nowMonth','int'],['nowDate','int'],['nowDay','int'],['nowHour','int'],['nowMinute','int'],['nowSecond','int'],['nowMilli','int'],['nowTime','float']]);
+const JAW_VARS=new Map([['nowYear','int'],['nowMonth','int'],['nowDate','int'],['nowDay','int'],['nowHour','int'],['nowMinute','int'],['nowSecond','int'],['nowMilli','int'],['nowTime','float'],['nowUtc','float'],['inputText','string'],['inputDone','bit']]);
+// 시간대 (jaw.timeSetUtc · 프로그램 전체 · 실행마다 처음엔 이 컴퓨터의 시간대 = null) · 글자 입력 (jaw.textInput · inputText · inputDone · setInput) — C 엔진의 run.c · textin.c 와 같은 뜻
+let JAW_UTC=null;const TI={on:false,text:'',done:0,ta:null};
 const JAW_NOW_I=['nowYear','nowMonth','nowDate','nowDay','nowHour','nowMinute','nowSecond','nowMilli','nowTime'];
-function jawNow(n){const d=new Date();switch(n){case 'nowYear':return d.getFullYear();case 'nowMonth':return d.getMonth()+1;case 'nowDate':return d.getDate();case 'nowDay':return d.getDay();case 'nowHour':return d.getHours();case 'nowMinute':return d.getMinutes();case 'nowSecond':return d.getSeconds();case 'nowMilli':return d.getMilliseconds();}return d.getTime()/1000;}
-const CAN_VARS=new Map([['ScreenClicked','bit'],['MouseX','float'],['MouseY','float'],['SceneName','string']]);   // 이름 → 형식
+function jawNow(n){
+  if(n==='nowUtc')return JAW_UTC!==null?JAW_UTC:(-new Date().getTimezoneOffset()/60||0);
+  if(n==='inputText')return TI.text;if(n==='inputDone')return TI.done;
+  if(JAW_UTC!==null&&n!=='nowTime'&&n!=='nowMilli'){const u=new Date(Date.now()+JAW_UTC*3600000);switch(n){case 'nowYear':return u.getUTCFullYear();case 'nowMonth':return u.getUTCMonth()+1;case 'nowDate':return u.getUTCDate();case 'nowDay':return u.getUTCDay();case 'nowHour':return u.getUTCHours();case 'nowMinute':return u.getUTCMinutes();case 'nowSecond':return u.getUTCSeconds();}}
+  const d=new Date();switch(n){case 'nowYear':return d.getFullYear();case 'nowMonth':return d.getMonth()+1;case 'nowDate':return d.getDate();case 'nowDay':return d.getDay();case 'nowHour':return d.getHours();case 'nowMinute':return d.getMinutes();case 'nowSecond':return d.getSeconds();case 'nowMilli':return d.getMilliseconds();}return d.getTime()/1000;}
+const CAN_VARS=new Map([['ScreenClicked','bit'],['MouseX','float'],['MouseY','float'],['Wheel','float'],['TouchCount','int'],['Touch1X','float'],['Touch1Y','float'],['Touch2X','float'],['Touch2Y','float'],['SceneName','string']]);   // 이름 → 형식
 // Canvas 명령 (장면) — 'obj.이름' 은 can.obj.이름(...) 형태
 const CAN_FUNCS={setUi:{params:['string']},setasButton:{params:['string']},bindInput:{params:['string']},setUpScene:{params:[]},nameScene:{params:['string']},setScene:{params:['string']},sendtoScene:{params:['string']},popupScene:{params:['string']},closeScene:{params:[]},
   'obj.setExistableScene':{params:['string','string']}};
@@ -128,7 +143,7 @@ const NOSCENE='장면 기능이 꺼져 있습니다 — 먼저 can.setUpScene();
 const MAG_ID='Magellan';
 const MAG_FUNCS={importFile:{params:['string']},importFolder:{params:['string']},setObjTexture:{params:['string','string','mat12','mat12']},
   setasTexture:{params:['string','mat12','mat12']},wearTexture:{params:['string','string']},setasAnime:{params:['list','int','string']},
-  'obj.applyAnime':{params:['string','string']},'obj.runAnime':{params:['string','string','float']},'obj.breakAnime':{params:['string']}};   // mag.obj.id.runAnime(…)
+  'obj.applyAnime':{params:['string','string']},'obj.runAnime':{params:['string','string','float']},'obj.breakAnime':{params:['string']},rotateTexture:{params:['string','float']}};   // mag.obj.id.runAnime(…)
 const IMG_RE=/\.(png|jpe?g|gif|webp|bmp)$/i;
 const AUD_RE=/\.(wav|mp3|ogg|m4a)$/i;   // 소리 파일 (soundMaster)
 // dis.setTextNudge 기준점: "center" · "left" · "right" · "top" · "bottom" · "top left" (= "topleft" · "left-top" …)
@@ -147,6 +162,8 @@ const NUDGE_BAD=v=>`기준점은 "center" · "left" · "right" · "top" · "bott
 const EASE_S45=Math.SQRT1_2;
 const EASES={linear:k=>k,sin:k=>Math.sin(k*Math.PI/2),sinright:k=>Math.sin(k*Math.PI/4)/EASE_S45,sinleft:k=>(Math.sin(Math.PI/4+k*Math.PI/4)-EASE_S45)/(1-EASE_S45)};
 const EASE_ID={linear:0,sin:1,sinright:2,sinleft:3};
+// moveEase 종류 (0.9.3 · C 의 jb_ease 11 ~ 16): 0 이징 없음 (고른 빠르기) · 1 ease in-out · 2 ease in · 3 ease out (세제곱) · 4 sin in-out · 5 sin in · 6 sin out
+const EASE_N=[null,k=>k<0.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2,k=>k*k*k,k=>1-Math.pow(1-k,3),k=>(1-Math.cos(k*Math.PI))/2,k=>1-Math.cos(k*Math.PI/2),k=>Math.sin(k*Math.PI/2)];
 const EASE_BAD=v=>`ease 이름은 "linear" · "sin" · "sinleft" · "sinright" 중 하나입니다 (받은 값: "${v}")`;
 const JBX_RE=/\.jbx$/i;   // 사용자 라이브러리 (JDH 로 구운 것) — Lite 에서는 봉인: 프로젝트에 보존만 하고 읽지 않음
 const TTF_RE=/\.(ttf|otf)$/i;   // 글꼴 파일 (dis.setFont) — .ttf · .otf
@@ -164,14 +181,25 @@ const STORE_ID='Store';   // 저장 (Use Store call db;) — 실행은 target.mo
 const ZER_ID='Zerver';   // 네트워크 · 서버 · 웹 API (Use Zerver call zer;) — 실행은 jawbreaker 와 같은 길 (target.mod 'jawbreaker')
 const CAM_FUNCS={setUpCam:{params:[]},setCam:{params:['string']},setMainCamas:{params:['string']},
   'cam.setZoom':{params:['string','float']},'cam.moveCamto':{params:['string','mat12']},'cam.follow':{params:['string','string']},'cam.followOut':{params:['string']}};
+// YunMint — obJector 의 3D 카메라 (0.9.2 · SeongBin 대신 · 같은 이름 + rotateCam · lookAt · setFov · orbit) — 실행기 check.c 의 YUN_FUNCS 와 같음
+const YUN_ID='YunMint';
+const BOX_ID='jook';   // obJector 의 3D 충돌 (0.9.2 · colliders 의 3D 판 · 뉴턴 역학) — 실행기 check.c 의 BOX_FUNCS 와 같음
+const BOX_FUNCS={setVelocity:{params:['string','mat13']},setVelocityX:{params:['string','float']},setVelocityY:{params:['string','float']},setVelocityZ:{params:['string','float']},setAnchor:{params:['string','bit']},
+  setBox:{params:['mat13','mat13','string','float','bit']},setBall:{params:['mat13','float','string','float','bit']},setTrigger:{params:['mat13','mat13','string','bit']},setGravity:{params:['float']},setMass:{params:['string','float']},setFriction:{params:['string','float']},push:{params:['string','mat13']},setBoxVisible:{params:['bit']},
+  setMaterial:{params:['string','float','float','float']},'obj.setObjMaterialAs':{params:['string','string']},setObjMaterialAs:{params:['string','string']},setCenter:{params:['string','mat13']},setMassCenter:{params:['string','mat13']},setSpin:{params:['string','mat13']},enableColRot:{params:['bit']}};
+const YUN_FUNCS={setUpCam:{params:[]},setCam:{params:['string']},setMainCamas:{params:['string']},
+  'cam.setZoom':{params:['string','float']},'cam.moveCamto':{params:['string','mat13']},'cam.follow':{params:['string','string']},'cam.followOut':{params:['string']},
+  'cam.rotateCam':{params:['string','mat13']},'cam.lookAt':{params:['string','any']},'cam.setFov':{params:['string','float']},'cam.orbit':{params:['string','float','float','float']}};
 const COL_FUNCS={setVelocity:{params:['string','mat12']},setVelocityX:{params:['string','float']},setVelocityY:{params:['string','float']},setAnchor:{params:['string','bit']},
   setCollider:{params:['mat12','mat12','string','float','bit']},setColider:{params:['mat12','mat12','string','float','bit']},   // setColider = 같은 명령
   setColliderVisible:{params:['bit']},setGravity:{params:['float']},setTrigger:{params:['mat12','mat12','string','bit']},
-  setLink:{params:['string','string']}};   // col.setLink = dis.setLink
+  setLink:{params:['string','string']},   // col.setLink = dis.setLink
+  setMaterial:{params:['string','float','float','float']},setObjMaterialAs:{params:['string','string']},'obj.setObjMaterialAs':{params:['string','string']},   // 머티리얼 (마찰 · 밀도 · 반발계수) — C 엔진과 같음
+  setCenter:{params:['string','mat12']},setMassCenter:{params:['string','mat12']},setSpin:{params:['string','float']},setMass:{params:['string','float']},push:{params:['string','mat12']}};
 const GRAVITY=980;   // 중력 1 = 980 px/초² (아래쪽) — col.setGravity(f) 로 배율 지정
-const OBJ_SET=new Set(['setObject','setObjScale','setObjPos','moveObj','setText','setVelocity','setVelocityX','setVelocityY','setObjCyl','setObjPlg']);
-const OBJ_PROPS={position:'pos',pos:'pos',coord:'pos',scale:'scale',color:'color',text:'text',velocity:'vel',vel:'vel',
-  istrigged:'istrig',istriggered:'istrig',triggedid:'trigid',triggeredid:'trigid',iscollided:'iscol',collidedobj:'colid'};
+const OBJ_SET=new Set(['setObject','setObjScale','setObjPos','moveObj','moveEase','setText','setVelocity','setVelocityX','setVelocityY','setObjCyl','setObjPlg']);
+const OBJ_PROPS={position:'pos',pos:'pos',coord:'pos',scale:'scale',color:'color',text:'text',velocity:'vel',vel:'vel',zpos:'zpos',zscale:'zscale',
+  istrigged:'istrig',istriggered:'istrig',triggedid:'trigid',triggeredid:'trigid',iscollided:'iscol',collidedobj:'colid',angle:'angle',zvel:'zvel'};
 const STR_KEYS=new Set(['color','text','trigid','colid']);   // trigid · colid 는 읽기 전용
 // obj.id.Xpos · Ypos · Xscale · Yscale = Position / Scale 의 성분 (읽고 쓰는 float)
 function objCompNode(N,line,id,prop){
@@ -436,6 +464,12 @@ function parse(toks,file,kind){
             const idn=N('str',a.line,{v:id}),as=args();
             return N('call',t.line,{lib:t.v,name:prop,args:prop==='setExistableScene'?[...as,idn]:[idn,...as],canObj:true,objId:true});   // setExistableScene 은 ("장면", "id") 순서
           }   // col.obj.id.setColliderof(...)
+          {   // jook.obj.id.angle.X · Y · Z (3D 모델 회전 · 도) · 귀속된 파일에서는 jook.obj.angle.X
+            let ax=-1,aid=id;
+            if(id!==null&&prop.toLowerCase()==='angle'&&isOp('.')){p++;const w=ident('X · Y · Z').v.toLowerCase();ax=w==='x'?0:w==='y'?1:w==='z'?2:-2;if(ax===-2)throw E(`'${t.v}.obj.${id}.angle.' 다음에는 X · Y · Z 를 씁니다 (받은 이름: ${w})`,a.line);}
+            else if(id==='angle'&&/^[xyz]$/i.test(prop)){ax='xyz'.indexOf(prop.toLowerCase());aid=null;}
+            if(ax>=0)return N('objprop',t.line,{id:aid,prop:'angle.'+'XYZ'[ax],key:'rot'+ax,colLib:t.v});
+          }
           const pl=prop.toLowerCase();
           if(pl==='iscollided'||pl==='collidedobj')return N('objprop',t.line,{id,prop,key:pl==='iscollided'?'iscol':'colid',colLib:t.v});
           if(pl==='animeframe')return N('objprop',t.line,{id,prop,key:'anifr',colLib:t.v});   // mag.obj.id.animeFrame   // col.obj.id.isCollided · collidedObj
@@ -617,6 +651,7 @@ function parse(toks,file,kind){
       }
       if(n.t==='op'&&(n.v==='('||n.v==='.')){
         const c=primary();
+        if(c.k==='objprop'&&/^rot/.test(c.key)&&isOp('=')){p++;const e=expr();semi();return N('oassign',t.line,{target:c,expr:e});}   // jook.obj.id.angle.X = 각도;
         if(c.k!=='call')throw E('값만 단독으로 쓸 수 없습니다 — 명령어 호출이어야 합니다 (예: jaw.log("hi");)',t.line);
         if(c.name==='setParent'&&isOp('(')){   // dis.setParent() ("자식") as ("부모");
           p++;const ch=expr();opx(')');
@@ -740,7 +775,7 @@ const isJbsRoot=f=>/^[^/]+\.jbs$/.test(f);
 
 // project.jbs 형식:  첫 줄 'jbs 1',  그 다음  '키 = 값'  (name, main)  — // 주석
 function parseJbs(src,file){
-  const out={name:'',main:''};let ver=null;
+  const out={name:'',main:'',id:''};let ver=null;   // id = 프로젝트 일련번호 (Dev. 의 Emulator 플러그인이 넣음 · 여기서는 안 씀)
   src.split('\n').forEach((raw,i)=>{
     const line=raw.replace(/(^|\s)\/\/.*$/,'').trim();if(!line)return;const ln=i+1;   // 줄 처음이나 공백 뒤의 // 만 주석 (name = My//Game 은 그대로)
     if(ver===null){
@@ -953,22 +988,23 @@ function obb(o,b){
 }
 // 분리축 검사: 겹치면 [nx, ny, 깊이] (B → A 방향) · touch 면 경계에 닿아도 겹침
 function satHit(A,B,touch){
-  const dx=A.x-B.x,dy=A.y-B.y;let best=Infinity,nx=0,ny=0;
-  for(const [lx,ly] of [[A.c,A.s],[-A.s,A.c],[B.c,B.s],[-B.s,B.c]]){
+  const dx=A.x-B.x,dy=A.y-B.y;let best=Infinity,nx=0,ny=0,bq=0,q=-1;
+  for(const [lx,ly] of [[A.c,A.s],[-A.s,A.c],[B.c,B.s],[-B.s,B.c]]){q++;
     const ra=A.hx*Math.abs(A.c*lx+A.s*ly)+A.hy*Math.abs(-A.s*lx+A.c*ly);
     const rb=B.hx*Math.abs(B.c*lx+B.s*ly)+B.hy*Math.abs(-B.s*lx+B.c*ly);
     const d=dx*lx+dy*ly,ov=ra+rb-Math.abs(d);
     if(touch?ov<0:ov<=0)return null;
-    if(ov<best){best=ov;const sg=d<0?-1:1;nx=lx*sg;ny=ly*sg;}
+    if(q<2?ov<best:ov<best*0.95-0.01){best=ov;bq=q;const sg=d<0?-1:1;nx=lx*sg;ny=ly*sg;}   // 거의 같으면 A 의 축 (기준 면이 단계마다 바뀌지 않게)
   }
-  return [nx,ny,best];
+  return [nx,ny,best,bq];
 }
 const BUILTINS={
   log:{params:['any']},print:{params:['any']},
-  wait:{params:['int']},terminate:{params:[]},sendto:{params:['string']},
+  wait:{params:['int']},terminate:{params:[]},terminateThis:{params:[]},sendto:{params:['string']},
   break:{params:[]},return:{params:[]},goTo:{params:['int']},label:{params:['string']},setup:{params:['string']},extends:{params:['string']},deBug:{params:['string']},termDebug:{params:['string']},throw:{params:['string']},
   keyClick:{params:['string']},keyPush:{params:['string']},keyRlse:{params:['string']},   // 키를 누른 것처럼 (isKeyInput 에 보임)
   setJson:{params:['string','json']},genJson:{params:['string','string']},loadJson:{params:['string','string']},   // JSON 으로 담아 두고 · 파일로 저장 · 파일에서 compound 로
+  timeSetUtc:{params:['float']},copyText:{params:['string']},pasteText:{params:[]},textInput:{params:['bit']},setInput:{params:['string']},   // 시간대 · 클립보드 · 글자 입력 (C 엔진과 같음)
   copyFileData:{params:['string']},   // 프로젝트 파일의 바이트를 data 변수로 — jaw.copyFileData("경로") as ("변수");
   overWriteFile:{params:['any','string']},   // 값의 바이트로 프로젝트 파일을 덮어씀 (genJson 과 같은 곳)
   exportFile:{params:['string','string']},openFile:{params:['string']},   // 파일을 난독화해서 내려받기 · 기기의 파일을 골라 그 경로로 (난독화된 것도 풀어서 · 고를 때까지 기다림)
@@ -1069,7 +1105,7 @@ function check(mod,prog){
     if(c.lib===null)return isLib?resolveFunc(prog,mod.name,c.name):taskFunc(mod,c.name);
     const al=hget(mod.uses,c.lib);
     
-    if(!al||al==='jawbreaker'||al===ZER_ID||al===STORE_ID||al===DIS_ID||al===COL_ID||al===CAN_ID||al===MAG_ID||al===SND_ID||al===CAM_ID)return null;
+    if(!al||al==='jawbreaker'||al===ZER_ID||al===STORE_ID||al===DIS_ID||al===OJE_ID||al===COL_ID||al===CAN_ID||al===MAG_ID||al===SND_ID||al===CAM_ID||al===YUN_ID||al===BOX_ID)return null;
     return resolveFunc(prog,al,c.name);
   }
   function fnArgs(c,def,sc){
@@ -1177,12 +1213,14 @@ function check(mod,prog){
         if(e.colLib!==undefined){   // col.obj.id.isCollided
           const al=hget(mod.uses,e.colLib);if(!al)throw aliasErr(e.colLib,e);
           if(e.key==='anifr'){if(al!==MAG_ID)throw E(`'${e.colLib}.obj.….${e.prop}' 는 Magellan 라이브러리 값입니다 ('${e.colLib}' 은(는) ${al})`,e);}
-          else if(al!==COL_ID)throw E(`'${e.colLib}.obj.….${e.prop}' 는 colliders 라이브러리 값입니다 ('${e.colLib}' 은(는) ${al})`,e);
+          else if(/^rot/.test(e.key)){if(al!==BOX_ID)throw E(`'${e.colLib}.obj.….${e.prop}' 는 jook 라이브러리 값입니다 ('${e.colLib}' 은(는) ${al})`,e);}
+          else if(al!==COL_ID&&al!==BOX_ID)throw E(`'${e.colLib}.obj.….${e.prop}' 는 colliders · jook 라이브러리 값입니다 ('${e.colLib}' 은(는) ${al})`,e);
         }
         if(e.id===null&&!mod.bound)throw E(`obj.${e.prop} 처럼 id 없이 쓰려면 이 파일이 dis.BelongObj 로 오브젝트에 귀속되어 있어야 합니다 (아니면 obj.id.${e.prop})`,e);
         if(STR_KEYS.has(e.key))return e.ty='string';
         if(e.key==='istrig'||e.key==='iscol')return e.ty='bit';
         if(e.key==='anifr')return e.ty='int';
+        if(e.key==='zpos'||e.key==='zscale'||e.key==='zvel'||e.key==='angle'||/^rot/.test(e.key))return e.ty='float';   // obJector 의 3D 모델 · 돌아간 각도 (읽기 전용)
         e.dims=[1,2];return e.ty='matrix';
       case 'objkeep':
         if(!objCtx&&!mod.bound)throw E(`obj.${e.name} 은(는) dis.setObjPos / setObjScale / setObject / col.setVelocity 의 값 안이나, dis.BelongObj 로 오브젝트에 귀속된 파일에서만 쓸 수 있습니다`,e);
@@ -1199,7 +1237,7 @@ function check(mod,prog){
       case 'canobj':{
         const al=hget(mod.uses,e.lib);if(!al)throw aliasErr(e.lib,e);
         if(al!==CAN_ID)throw E(`'${e.lib}.obj.….isMouseTouched' 는 Canvas 라이브러리 값입니다 ('${e.lib}' 은(는) ${al})`,e);
-        if(!Object.values(mod.uses).includes(DIS_ID))throw E(`Canvas 는 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다`,e);
+        if(!usesDisp(mod))throw E(`Canvas 는 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다`,e);
         if(e.id===null&&!mod.bound)throw E(`${e.lib}.obj.isMouseTouched 처럼 id 없이 쓰려면 이 파일이 dis.BelongObj 로 오브젝트에 귀속되어 있어야 합니다 (아니면 ${e.lib}.obj.id.isMouseTouched)`,e);
         return e.ty='bit';
       }
@@ -1220,6 +1258,7 @@ function check(mod,prog){
           e.mod='@dbg';return e.ty=T[e.name];
         }
         if(!al)throw aliasErr(e.lib,e);
+        if(al===BOX_ID&&e.name==='isColRotEnabled'){e.mod=BOX_ID;return e.ty='bit';}   // jook 회전 물리가 켜졌는지
         if(al==='jawbreaker'){   // jaw.nowYear … (지금 시각)
           if(!JAW_VARS.has(e.name))throw E(`jawbreaker 에 값 '${e.name}' 이(가) 없습니다 (사용 가능: ${[...JAW_VARS.keys()].join(', ')} · 명령어는 ${e.lib}.${e.name}(...) 로 호출)`,e);
           e.mod='jawbreaker';return e.ty=JAW_VARS.get(e.name);
@@ -1227,11 +1266,11 @@ function check(mod,prog){
         if(al===COL_ID)throw E(`colliders 라이브러리에는 변수가 없습니다 (명령어는 ${e.lib}.${e.name}(...) 로 호출)`,e);
         if(al===MAG_ID)throw E(`Magellan 라이브러리에는 변수가 없습니다 (명령어는 ${e.lib}.${e.name}(...) 로 호출)`,e);
         if(al===CAN_ID){
-          if(!Object.values(mod.uses).includes(DIS_ID))throw E(`Canvas 는 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다`,e);
+          if(!usesDisp(mod))throw E(`Canvas 는 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다`,e);
           if(!CAN_VARS.has(e.name))throw E(`Canvas 에 변수 '${e.name}' 이(가) 없습니다 (사용 가능: ${[...CAN_VARS.keys()].join(', ')})`,e);
           e.mod=CAN_ID;return e.ty=CAN_VARS.get(e.name);
         }
-        if(al===DIS_ID){
+        if(al===DIS_ID||al===OJE_ID){
           if(!DIS_VARS.has(e.name))throw E(`DisPlayer 에 변수 '${e.name}' 이(가) 없습니다 (사용 가능: ${[...DIS_VARS].join(', ')})`,e);
           e.mod=DIS_ID;return e.ty=e.name==='idWidthmode'?'bit':'int';
         }
@@ -1386,6 +1425,11 @@ function check(mod,prog){
       if(!sp)throw E(`DisPlayer 에 '${c.name}' 명령어가 없습니다 (사용 가능: ${Object.keys(DIS_FUNCS).join(', ')})`,c);
       params=sp.params;target={mod:DIS_ID,name:c.name};
     };
+    const ojeFn=()=>{   // obJector: 3D 명령 + DisPlayer 와 같은 이름의 명령 (만든 2D 는 UI) — 실행은 DisPlayer 와 같은 길 (c.oje)
+      const sp=(c.name==='setLight'&&c.args.length===3?{params:['string','float','color']}:null)||hget(OJE_FUNCS,c.name)||(c.name==='rotateObj'?{params:c.args.length===4?['string','string','float','int']:['string','any','int']}:null)||(c.name!=='setTilemap'?hget(DIS_FUNCS,c.name):null);   // rotateObj: 3D 모델은 [x, y, z] · UI 는 각도 (실행 때 가름)
+      if(!sp)throw E(`obJector 에 '${c.name}' 명령어가 없습니다 (3D: ${Object.keys(OJE_FUNCS).join(', ')} · 그 밖에 DisPlayer 와 같은 명령)`,c);
+      params=sp.params;target={mod:DIS_ID,name:c.name};c.oje=true;
+    };
     const builtin=()=>{
       if(hget(ZER_FUNCS,c.name))throw E(`'${c.name}' 은(는) Zerver 로 옮겼습니다 — 파일 위쪽에 'Use Zerver call zer;' 을 쓰고 zer.${c.name}(…) 로 쓰십시오`,c);
       const sp=hget(BUILTINS,c.name);
@@ -1423,13 +1467,13 @@ function check(mod,prog){
       const al=c.tagCall?null:hget(mod.uses,c.lib);
       if(!al){const f=methodFn(c);if(!f)throw methErr(c);params=f.def.params.map(p=>p.ty);target={mod:'@meth',name:c.name,def:f.def};}   // 오브젝트의 메서드: hero.iceTea(…) · <태그>.iceTea(…)
       else{
-      if((al===DIS_ID&&c.name==='BelongObj')||(al===CAN_ID&&c.name==='BelongScene')){   // 귀속 선언 (불러올 때 이미 처리)
-        if(al===CAN_ID&&!Object.values(mod.uses).includes(DIS_ID))throw E(`Canvas 는 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다`,c);
+      if(((al===DIS_ID||al===OJE_ID)&&c.name==='BelongObj')||(al===CAN_ID&&c.name==='BelongScene')){   // 귀속 선언 (불러올 때 이미 처리)
+        if(al===CAN_ID&&!usesDisp(mod))throw E(`Canvas 는 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다`,c);
         if(!c.belongOk)throw E(`${c.name} 은(는) .jb 파일의 run{ } 바로 안에 씁니다 (if · loop · 함수 안은 안 됨) — 그 파일 전체가 귀속됩니다`,c);
         c.target={mod:'@belong',name:c.name};return;
       }
        if(al===CAN_ID){
-        if(!Object.values(mod.uses).includes(DIS_ID))throw E(`Canvas 는 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다`,c);
+        if(!usesDisp(mod))throw E(`Canvas 는 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다`,c);
         const key=c.canObj?'obj.'+c.name:c.name,sp=hget(CAN_FUNCS,key);
         if(!sp)throw E(c.name==='setExistableScene'?`setExistableScene 은 ${c.lib}.obj.setExistableScene("장면", "id"); 로 씁니다`
           :`Canvas 에 '${c.canObj?'obj.':''}${c.name}' 명령어가 없습니다 (사용 가능: ${Object.keys(CAN_FUNCS).map(n=>c.lib+'.'+n).join(', ')} · 값: ${[...CAN_VARS.keys()].join(', ')})`,c);
@@ -1437,7 +1481,7 @@ function check(mod,prog){
       }
       else if(al===SND_ID){
         const us=Object.values(mod.uses);
-        if(!us.includes(MAG_ID)||!us.includes(DIS_ID))throw E(`soundMaster 는 Magellan(DisPlayer 하위)의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 과 'Use Magellan call 별칭;' 도 필요합니다`,c);
+        if(!us.includes(MAG_ID)||!usesDisp(mod))throw E(`soundMaster 는 Magellan(DisPlayer 하위)의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 과 'Use Magellan call 별칭;' 도 필요합니다`,c);
         const key=c.sub==='spk'?'spk.'+c.name:c.name,sp=hget(SND_FUNCS,key);
         if(!sp)throw E(c.name==='belongto'||c.name==='belongSpeakerto'?`스피커 귀속은 ${c.lib}.spk.스피커id.belongto("오브젝트 id"); 로 씁니다`
           :`soundMaster 에 '${c.sub?c.sub+'.id.':''}${c.name}' 명령어가 없습니다 (사용 가능: ${Object.keys(SND_FUNCS).map(n=>c.lib+'.'+(n.startsWith('spk.')?'spk.id.'+n.slice(4):n)).join(', ')})`,c);
@@ -1445,14 +1489,31 @@ function check(mod,prog){
       }
       else if(al===CAM_ID){
         const us=Object.values(mod.uses);
-        if(!us.includes(CAN_ID)||!us.includes(DIS_ID))throw E(`SeongBin 은 Canvas(DisPlayer 하위)의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 과 'Use Canvas call 별칭;' 도 필요합니다`,c);
+        if(!us.includes(CAN_ID)||!usesDisp(mod))throw E(`SeongBin 은 Canvas(DisPlayer 하위)의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 과 'Use Canvas call 별칭;' 도 필요합니다`,c);
         const key=c.sub==='cam'?'cam.'+c.name:c.name,sp=hget(CAM_FUNCS,key);
         if(!sp)throw E(!c.sub&&hget(CAM_FUNCS,'cam.'+c.name)?`${c.name} 은(는) 카메라마다 씁니다 — ${c.lib}.cam.카메라id.${c.name}(…);`
           :`SeongBin 에 '${c.sub?c.sub+'.id.':''}${c.name}' 명령어가 없습니다 (사용 가능: ${Object.keys(CAM_FUNCS).map(n=>c.lib+'.'+(n.startsWith('cam.')?'cam.id.'+n.slice(4):n)).join(', ')})`,c);
         params=sp.params;target={mod:CAM_ID,name:c.name};
       }
+      else if(al===YUN_ID){
+        if(!Object.values(mod.uses).includes(OJE_ID))throw E(`YunMint 는 obJector 의 3D 카메라라 이 파일에 'Use obJector call 별칭;' 도 필요합니다`,c);
+        const key=c.sub==='cam'?'cam.'+c.name:c.name,sp=hget(YUN_FUNCS,key);
+        if(!sp)throw E(!c.sub&&hget(YUN_FUNCS,'cam.'+c.name)?`${c.name} 은(는) 카메라마다 씁니다 — ${c.lib}.cam.카메라id.${c.name}(…);`
+          :`YunMint 에 '${c.sub?c.sub+'.id.':''}${c.name}' 명령어가 없습니다 (사용 가능: ${Object.keys(YUN_FUNCS).map(n=>c.lib+'.'+(n.startsWith('cam.')?'cam.id.'+n.slice(4):n)).join(', ')})`,c);
+        params=sp.params;target={mod:YUN_ID,name:c.name};
+      }
+      else if(al===BOX_ID){
+        if(!Object.values(mod.uses).includes(OJE_ID))throw E(`jook 은 obJector 의 3D 충돌이라 이 파일에 'Use obJector call 별칭;' 도 필요합니다`,c);
+        const sp=hget(BOX_FUNCS,(c.canObj?'obj.':'')+c.name);
+        if(!sp)throw E(`jook 에 '${(c.canObj?'obj.':'')+c.name}' 명령어가 없습니다 (사용 가능: ${Object.keys(BOX_FUNCS).map(n=>c.lib+'.'+(n.startsWith('obj.')?'obj.id.'+n.slice(4):n)).join(', ')} · 값: obj.id.Xvel · Yvel · Zvel · isCollided · collidedObj · IsTrigged · TriggedId)`,c);
+        if(c.canObj&&!c.objId){
+          if(!mod.bound)throw E(`${c.lib}.obj.${c.name}(…) 처럼 id 없이 쓰려면 이 파일이 dis.BelongObj 로 오브젝트에 귀속되어 있어야 합니다 (아니면 ${c.lib}.obj.id.${c.name}(…))`,c);
+          c.args.unshift({k:'str',v:'',line:c.line,file:c.file});c.objId=true;
+        }
+        params=sp.params;target={mod:BOX_ID,name:c.name};
+      }
       else if(al===MAG_ID){
-        if(!Object.values(mod.uses).includes(DIS_ID))throw E(`Magellan 은 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다`,c);
+        if(!usesDisp(mod))throw E(`Magellan 은 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다`,c);
         const sp=hget(MAG_FUNCS,c.canObj?'obj.'+c.name:c.name);
         if(!sp)throw E(`Magellan 에 '${(c.canObj?'obj.':'')+c.name}' 명령어가 없습니다 (사용 가능: ${Object.keys(MAG_FUNCS).map(n=>n.startsWith('obj.')?'obj.id.'+n.slice(4):n).join(', ')})`,c);
         if(c.canObj&&!c.objId){   // mag.obj.runAnime(…) = 자기 자신 (귀속된 파일)
@@ -1461,10 +1522,11 @@ function check(mod,prog){
         }
         params=sp.params;target={mod:MAG_ID,name:c.name};
       }
-      else if(al==='jawbreaker')builtin();else if(al===DIS_ID)disFn();
+      else if(al==='jawbreaker')builtin();else if(al===DIS_ID)disFn();else if(al===OJE_ID)ojeFn();
       else if(al===STORE_ID){const sp=hget(STORE_FUNCS,c.name);if(!sp)throw E(`Store 에 '${c.name}' 명령어가 없습니다 (사용 가능: ${Object.keys(STORE_FUNCS).map(n=>c.lib+'.'+n).join(', ')} · 값: ${c.lib}.has("모음", "키") · ${c.lib}.count("모음") · ${c.lib}.length("모음"))`,c);params=sp.params;target={mod:'store',name:c.name};}
       else if(al===ZER_ID){const sp=hget(ZER_FUNCS,c.name);if(!sp)throw E(`Zerver 에 '${c.name}' 명령어가 없습니다 (사용 가능: ${Object.keys(ZER_FUNCS).map(n=>c.lib+'.'+n).join(', ')} · 값: ${c.lib}.peerOn("이름") · ${c.lib}.peerMsgs("이름"))`,c);params=sp.params;target={mod:'jawbreaker',name:c.name};}
       else if(al===COL_ID){
+        if(Object.values(mod.uses).includes(OJE_ID))throw E('colliders 는 DisPlayer 전용입니다 — obJector (3D) 와는 쓸 수 없습니다',c);
         if(!Object.values(mod.uses).includes(DIS_ID))throw E(`colliders 는 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다`,c);
         if(c.name==='setColliderof')throw E(`setColliderof 는 setLink 로 바뀌었습니다 — dis.setLink("id1", "id2"); (둘이 묶여 같이 움직임)`,c);
         const sp=hget(COL_FUNCS,c.canObj?'obj.'+c.name:c.name);
@@ -1488,6 +1550,8 @@ function check(mod,prog){
     }
     if(target.mod===SND_ID&&c.name==='break'&&c.args.length===2)params=['string','bit'];   // sou.break("스피커", true) = 페이드 무시
     if(target.mod===SND_ID&&c.name==='break'&&c.args.length>2)throw E(`sou.break 는 ("스피커") 또는 ("스피커", 페이드 무시 bit) 입니다 (받은 값: ${c.args.length}개)`,c);
+    if(c.oje&&c.name==='setPolyPanel'&&c.args.length===5)params=['mat12','mat12','mat12','string','color'];
+    if(c.oje&&c.name==='setPolyPanel'&&c.args.length!==5&&c.args.length!==6)throw E(`setPolyPanel 은 꼭짓점 3개 또는 4개 ([x, y]) 다음에 "id" · 색을 씁니다 (예: oje.setPolyPanel([0, 0], [2, 0], [1, 2], "tri", "#ffffff");)`,c);
     if(target.mod===DIS_ID&&c.name==='setObjPlg'&&c.args.length===5)params=['mat12','mat12','mat12','string','color'];   // 꼭짓점 3개
     if(target.mod===DIS_ID&&c.name==='setObjPlg'&&c.args.length!==5&&c.args.length!==6)throw E(`setObjPlg 는 꼭짓점 3개 또는 4개 다음에 "id" · 색을 씁니다 (예: dis.setObjPlg([0, 0], [100, 0], [50, 80], "tri", "#ffffff");)`,c);
     // label("이름"); — 줄 라벨 (아무것도 하지 않는 문장) · goTo("이름"); — 그 라벨이 있는 줄로 (같은 파일 · 줄 번호 goTo 와 같은 규칙)
@@ -1525,6 +1589,7 @@ function check(mod,prog){
       if(pt==='json')return;
       
       if(pt==='mat12'){needMat(a,t,[1,2],`'${c.name}' 의 ${i+1}번째 값`);return;}
+      if(pt==='mat13'){needMat(a,t,[1,3],`'${c.name}' 의 ${i+1}번째 값`);return;}
       if(target.def&&(pt==='data'||t==='data'))return;   // 함수의 data 매개변수 ↔ 무엇이든
       if(pt==='matrix'&&target.def){needMat(a,t,target.def.params[i].dims,`'${c.name}' 의 ${i+1}번째 값`);return;}   // 함수의 행렬 매개변수
       if(pt==='color'){colorCheck(a,t,`'${c.name}' 의 ${i+1}번째 값(색)`);return;}
@@ -1553,8 +1618,23 @@ function check(mod,prog){
       if(!fit(c.toExpr,kt,'string'))throw E(`bindInput 의 to 에는 키 이름(문자열)을 넣습니다 (예: to ("space")) — 받은 형식: ${tyTxt(kt,c.toExpr)}`,c.toExpr);
     }
     else if(c.toExpr!==undefined&&!isMove)throw E(`'to' 는 dis.moveObj(...) · can.bindInput(...) 뒤에서만 쓸 수 있습니다`,c);
+    if(c.oje&&c.name==='setPanel')for(let i=0;i<2;i++){   // 꼭짓점 [x, y, z] (또는 예전 [x, y])
+      const a=c.args[i],t=ex(a,sc);if(t==='any')continue;
+      if(t!=='matrix'||(a.dims&&!(a.dims[0]===1&&(a.dims[1]===2||a.dims[1]===3))))throw E(`setPanel 의 ${i+1}번째 값은 꼭짓점 [x, y, z] (또는 [x, y]) 입니다 (받은 값: ${tyTxt(t,a)})`,a);
+    }
+    if(c.oje&&c.name==='rotateObj'&&c.args.length===4){   // oje.rotateObj("id", "축", 각도, 종류) for ms;
+      const a=c.args[1],e=c.args[3];
+      if(a&&a.k==='str'&&!/^[xyz]$/i.test(a.v))throw E(`rotateObj 의 축은 "x" · "y" · "z" 입니다 (받은 값: "${a.v}")`,a);
+      if(e&&e.k==='num'&&!(e.v>=0&&e.v<=6&&e.v===Math.trunc(e.v)))throw E(`rotateObj 의 이징 종류는 0 ~ 6 입니다 (0 이징 없음 · 1 ease in-out · 2 ease in · 3 ease out · 4 sin in-out · 5 sin in · 6 sin out — 받은 값: ${e.raw??e.v})`,e);
+      if(c.toExpr!==undefined)throw E(`rotateObj 뒤에는 to 를 쓸 수 없습니다 — ${c.lib}.rotateObj("id", "y", 90, 3) for ms; 로 씁니다`,c);
+    }
+    if(target.mod===DIS_ID&&c.name==='moveEase'){
+      const e=c.args[2];
+      if(e&&e.k==='num'&&!(e.v>=0&&e.v<=6&&e.v===Math.trunc(e.v)))throw E(`moveEase 의 이징 종류는 0 ~ 6 입니다 (0 이징 없음 · 1 ease in-out · 2 ease in · 3 ease out · 4 sin in-out · 5 sin in · 6 sin out — 받은 값: ${e.raw??e.v})`,e);
+      if(c.toExpr!==undefined)throw E(`moveEase 뒤에는 to 를 쓸 수 없습니다 — ${c.lib}.moveEase("id", [x, y], 종류) for ms; 로 씁니다`,c);
+    }
     if(c.forExpr&&!isMove){
-      if(!(target.mod===DIS_ID&&TWEEN_SET.has(c.name))&&!(target.mod===CAM_ID&&c.name==='moveCamto'))throw E(`'for' 는 moveObj · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha("id", 0) for 500;)`,c.forExpr);
+      if(!(target.mod===DIS_ID&&(TWEEN_SET.has(c.name)||c.name==='moveEase'||(c.oje&&c.name==='rotateObj'&&c.args.length===4)))&&!(target.mod===CAM_ID&&c.name==='moveCamto')&&!(target.mod===YUN_ID&&(c.name==='moveCamto'||c.name==='rotateCam')))throw E(`'for' 는 moveObj · moveEase · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha("id", 0) for 500;)`,c.forExpr);
       const ft=ex(c.forExpr,sc);
       if(ft==='any')c.forExpr.chk='int';
       else if(ft!=='int'&&ft!=='bit')throw E(`for 다음은 걸리는 시간 ms(int)입니다 (받은 형식: ${tyTxt(ft,c.forExpr)})`,c.forExpr);
@@ -1597,7 +1677,7 @@ function check(mod,prog){
       const pre=n?n+'/':'',seen=new Map(),list=[];
       for(const f of Object.keys(prog.files).sort()){
         if(!f.startsWith(pre))continue;
-        if(!IMG_RE.test(f)&&!AUD_RE.test(f)&&!TTF_RE.test(f)&&!TL_RE.test(f))continue;
+        if(!IMG_RE.test(f)&&!AUD_RE.test(f)&&!TTF_RE.test(f)&&!TL_RE.test(f)&&!OBJ_RE.test(f))continue;
         const nm=f.slice(f.lastIndexOf('/')+1).replace(/\.[^.]+$/,'');
         if(seen.has(nm))throw E(`importFolder: 이름 '${nm}' 이(가) 겹칩니다 — ${seen.get(nm)} · ${f} (파일 이름을 바꾸거나 importFile 로 따로 이름을 붙이세요)`,a);
         seen.set(nm,f);list.push([nm,f]);
@@ -1612,7 +1692,7 @@ function check(mod,prog){
       const n=resolveTaskPath(a.v,mod.file);
       if(n===null)throw E(`경로가 프로젝트 폴더 밖을 가리킵니다: ${a.v}`,a);
       if(!(Object.hasOwn(prog.files,n)))throw E(`프로젝트에 '${n}' 파일이 없습니다 (이미지는 불러오기 · 끌어다 놓기로 프로젝트에 넣으세요)`,a);
-      if(!IMG_RE.test(n)&&!AUD_RE.test(n)&&!TTF_RE.test(n)&&!TL_RE.test(n))throw E(`importFile 은 이미지(.png · .jpg · .gif · .webp · .bmp) · 소리(.wav · .mp3 · .ogg · .m4a) · 글꼴(.ttf · .otf) · 타일맵(.tl) 파일만 불러옵니다: ${n}`,a);
+      if(!IMG_RE.test(n)&&!AUD_RE.test(n)&&!TTF_RE.test(n)&&!TL_RE.test(n)&&!OBJ_RE.test(n))throw E(`importFile 은 이미지(.png · .jpg · .gif · .webp · .bmp) · 소리(.wav · .mp3 · .ogg · .m4a) · 글꼴(.ttf · .otf) · 타일맵(.tl) · 3D 모델(.obj) 파일만 불러옵니다: ${n}`,a);
       c.imgPath=n;
       const st=ex(c.saveAs,sc);
       if(st!=='string'&&st!=='any')throw E(`save as 다음은 id 문자열입니다 (받은 형식: ${tyTxt(st,c.saveAs)})`,c.saveAs);
@@ -1628,8 +1708,16 @@ function check(mod,prog){
       if(i.ty==='matrix'||i.ty==='data')throw E(`저장된 값은 int · float · string · bit · list · compound 변수에 넣습니다 ('${c.asName}' 은(는) ${tyTxt(i.ty,i)})`,{line:c.asLine});
       c.asInfo=i;
     }else if(target.mod==='store'&&c.asName!==undefined)throw E(`Store 의 ${c.name} 는 as 없이 씁니다 (as 는 get · keys · items 뒤에)`,c);
+    const isPaste=target.mod==='jawbreaker'&&c.name==='pasteText';
+    if(isPaste){   // jaw.pasteText() as ("s"); — string 변수
+      if(c.asName===undefined||!c.asQ)throw E('pasteText 는 받을 string 변수를 as ("이름") 으로 정합니다 (예: jaw.pasteText() as ("s");)',c);
+      const i=look(c.asName,sc);
+      if(!i)throw E(`변수 '${c.asName}' 이(가) 선언되지 않았습니다`,{line:c.asLine});
+      if(i.ty!=='string')throw E(`pasteText 는 string 변수에만 넣을 수 있습니다 ('${c.asName}' 은(는) ${tyTxt(i.ty,i)})`,{line:c.asLine});
+      c.asInfo=i;
+    }
     const isCopy=target.mod==='jawbreaker'&&c.name==='copyFileData',isPeer=target.mod==='jawbreaker'&&(c.name==='ask'||c.name==='receive'||c.name==='receiveFor'),isWeb=target.mod==='jawbreaker'&&(c.name==='get'||c.name==='request');
-    if(c.asName!==undefined&&!(target.mod===DIS_ID&&c.name==='getVar')&&!isCopy&&!isPeer&&!isWeb&&!isStore)throw E(`'as' 는 dis.getVar(...) · jaw.copyFileData(...) · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다`,c);
+    if(c.asName!==undefined&&!(target.mod===DIS_ID&&c.name==='getVar')&&!isCopy&&!isPaste&&!isPeer&&!isWeb&&!isStore)throw E(`'as' 는 dis.getVar(...) · jaw.copyFileData(...) · jaw.pasteText() · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다`,c);
     if(isWeb){   // zer.get("주소") as ("v") · zer.request(방법, 주소, 본문, 머리) as ("v") — string = 본문 · int = 상태 · compound = [상태, 본문 (JSON 이면 값)]
       if(c.asName===undefined||!c.asQ)throw E(`${c.name} 은(는) 답을 받을 변수를 as ("이름") 으로 정합니다 (예: zer.get("https://…") as ("v");)`,c);
       const i=look(c.asName,sc);
@@ -1802,7 +1890,8 @@ function check(mod,prog){
         }
         ex(tg,sc);   // id 없이 쓴 경우 검사
         const t=ex(s.expr,sc),on=tg.id===null?`obj.${tg.prop}`:`obj.${tg.id}.${tg.prop}`;
-        if(tg.key==='trigid'||tg.key==='iscol'||tg.key==='colid')throw E(`${on} 은(는) 읽기 전용입니다`,s);
+        if(tg.key==='trigid'||tg.key==='iscol'||tg.key==='colid'||tg.key==='angle')throw E(`${on} 은(는) 읽기 전용입니다`,s);
+        if(tg.key==='zpos'||tg.key==='zscale'||tg.key==='zvel'||/^rot/.test(tg.key)){if(!fit(s.expr,t,'float'))throw E(`${on} 에는 수를 넣습니다 (받은 형식: ${tyTxt(t,s.expr)})`,s.expr);return;}
         if(tg.key==='istrig'){if(!fit(s.expr,t,'bit'))throw E(`${on} 에는 bit(0 · 1)를 넣습니다 (받은 형식: ${tyTxt(t,s.expr)})`,s.expr);}
         else if(tg.key==='color')colorCheck(s.expr,t,on);
         else if(tg.key==='text'){if(!fit(s.expr,t,'string'))throw E(`${on} 에는 문자열이 필요합니다 (숫자는 "" + 값 으로)`,s.expr);}
@@ -1882,14 +1971,18 @@ function buildProgram(files,mainPath){
       if(hget(mod.uses,s.alias))throw new JBError(`별칭 '${s.alias}' 이(가) 중복되었습니다`,s.line,mod.file);
       if(s.lib==='jawbreaker'){mod.uses[s.alias]='jawbreaker';continue;}
       if(s.lib===ZER_ID)throw new JBError('Zerver (네트워크 · 서버 · 웹 API) 는 JawBreaker Dev. 에서만 쓸 수 있습니다 (JawBreaker Lite 에는 온라인 기능이 없습니다)',s.line,mod.file);
+      if(s.lib==='Locmitt')throw new JBError('Locmitt (같은 게임끼리 주고받기) 는 JawBreaker Dev. 로 만든 EXE · HTML · APK 에서만 쓸 수 있습니다 (JawBreaker Lite 에는 온라인 기능이 없습니다)',s.line,mod.file);
       if(s.lib===ZER_ID){mod.uses[s.alias]=ZER_ID;continue;}
       if(s.lib===STORE_ID){mod.uses[s.alias]=STORE_ID;continue;}
       if(s.lib===DIS_ID){mod.uses[s.alias]=DIS_ID;continue;}
+      if(s.lib===OJE_ID){mod.uses[s.alias]=OJE_ID;continue;}
       if(s.lib===COL_ID){mod.uses[s.alias]=COL_ID;continue;}
       if(s.lib===CAN_ID){mod.uses[s.alias]=CAN_ID;continue;}
       if(s.lib===MAG_ID){mod.uses[s.alias]=MAG_ID;continue;}
       if(s.lib===SND_ID){mod.uses[s.alias]=SND_ID;continue;}
       if(s.lib===CAM_ID){mod.uses[s.alias]=CAM_ID;continue;}
+      if(s.lib===YUN_ID){mod.uses[s.alias]=YUN_ID;continue;}
+      if(s.lib===BOX_ID){mod.uses[s.alias]=BOX_ID;continue;}
       
       loadLib(s.lib,mod.file,s.line);
       mod.uses[s.alias]=s.lib;
@@ -1933,7 +2026,7 @@ function buildProgram(files,mainPath){
         const scene=c.name==='BelongScene';
         const al=hget(mod.uses,c.lib);
         if(!al)throw new JBError(`'${c.lib}' 은(는) 라이브러리 별칭이 아닙니다 (파일 위쪽에 'Use ${scene?'Canvas':'DisPlayer'} call ${c.lib};' 이 필요합니다)`,c.line,path);
-        if(al!==(scene?CAN_ID:DIS_ID))continue;   // 다른 라이브러리면 검사기가 알려줌
+        if(scene?al!==CAN_ID:(al!==DIS_ID&&al!==OJE_ID))continue;   // 다른 라이브러리면 검사기가 알려줌
         const ex=`${c.lib}.${c.name}("${scene?'title':'player'}");`;
         if(c.args.length!==1||c.args[0].k!=='str')throw new JBError(`${c.name} 에는 ${scene?'장면 이름':'오브젝트 id'}을(를) 따옴표 안의 문자열 하나로 씁니다 (예: ${ex})`,c.line,path);
         const id=c.args[0].v;
@@ -2059,6 +2152,13 @@ function buildProgram(files,mainPath){
   for(const m of tasks.values())if(m.bound)for(let a=extOf(m);a;a=extOf(a))a.bound=true;   // 귀속된 파일의 부모도 그 오브젝트 기준 (obj.Xpos · "" id)
   const prog={libs,byId,tasks,mainPath,proj,publics,belongs,objVars,parentVars,sceneBelongs,files};
   
+  {   // DisPlayer 와 obJector 는 형제라 같이 쓸 수 없음 (프로그램 전체) · obJector 면 colliders 도 안 됨 — 실행기 check.c 와 같은 문구
+    const all=[...libs,...tasks.values()],has=(m,l)=>Object.values(m.uses).includes(l),d=all.find(m=>has(m,DIS_ID)),o=all.find(m=>has(m,OJE_ID));
+    if(d&&o)throw new JBError(`DisPlayer 와 obJector 는 같이 쓸 수 없습니다 (형제가 싸웁니다) — '${d.file}' 은(는) DisPlayer · '${o.file}' 은(는) obJector 를 씁니다. obJector 에서는 2D 를 UI 로만 씁니다 (oje.setText · setObject 등은 UI 로 만들어짐)`,1,o.file);
+    if(o){const sm=all.find(m=>has(m,CAM_ID));if(sm)throw new JBError("SeongBin 은 DisPlayer 전용입니다 — obJector (3D) 에서는 3D 카메라 YunMint 를 씁니다 ('Use YunMint call yun;')",1,sm.file);}
+    if(o){const cm=all.find(m=>has(m,COL_ID));if(cm)throw new JBError('colliders 는 DisPlayer 전용입니다 — obJector (3D) 와는 쓸 수 없습니다',1,cm.file);}
+    prog.oje=!!o;
+  }
   for(const m of libs)check(m,prog);
   for(const m of tasks.values()){const ch=[];for(let a=m;a&&!a.checked;a=extOf(a))ch.push(a);while(ch.length){const a=ch.pop();a.checked=true;check(a,prog);}}   // 부모 (jaw.extends) 를 먼저 — 변수를 물려받으므로
   return prog;
@@ -2113,6 +2213,7 @@ Env.N=0;
 const SND_LIVE=new Set();
 function sndStopAll(){for(const v of SND_LIVE){try{v.src.stop();}catch(e){}}SND_LIVE.clear();}
 async function execProgram(prog,io,ctl){
+  JAW_UTC=null;TI.on=false;TI.text='';TI.done=0;if(TI.ta){TI.ta.value='';TI.ta.blur();}
   sndStopAll();
   JBMEM.reset(io.sys?t=>io.sys(t):null);   // 램 한도: 지난 실행의 것은 세지 않음
   
@@ -2191,7 +2292,7 @@ async function execProgram(prog,io,ctl){
       const R=renderLim/(k?k.z:1),cx=k?k.x:0,cy=k?k.y:0;
       a=a.filter(o=>{if(o.ui)return true;const dx=o.pos.d[0]-cx,dy=o.pos.d[1]-cy,r=R+Math.hypot(o.scale.d[0],o.scale.d[1])/2;return dx*dx+dy*dy<=r*r;});
     }
-    if(layerOn)a.sort((x,y)=>(x.layer||0)-(y.layer||0));a.cam=k;return a;
+    if(layerOn)a.sort((x,y)=>(x.layer||0)-(y.layer||0));a.cam=k;if(ojeOn){a.c3=CAM3;a.r3=OJE_R;a.bw=BOX_VIS;}return a;
   };   // 같은 레이어는 만든 순서
   let idOvNode=null,idOv=null;   // "<태그>" 로 부를 때: 그 id 값 대신 쓸 오브젝트 id
   function objOf(id,n){
@@ -2240,6 +2341,550 @@ async function execProgram(prog,io,ctl){
   const anims=new Map();   // id → moveObj 진행 상태
   const imgAlias=new Map();   // mag.importFile: 이름 → 경로 (프로그램 전체 공유 · 파일을 복사하거나 따로 저장하지 않음)
   const imgCache=new Map();   // 경로 → {img, w, h} — 처음 쓰일 때 그 경로의 파일을 읽어 그림에 씀
+
+  // ---- obJector (3D · 0.9.2) — 실행기 gfx.c (ojeCall) · oje.c (모델) 와 같은 뜻 · 그리기는 화면 쪽 paint 의 render3d
+  //   모델 = kind 'm3d' (pos.d[0..1] + m3.z · scale.d[0..1] + m3.sz · m3.rot 도 · Z → X → Y) · 면 = kind 'f3d' 오브젝트 "id_k" (색 · 투명도 · 텍스쳐)
+  const ojeOn=!!(prog&&prog.oje),ojeGen=++OJE_GEN;
+  const OJE_R={mode:0,dist:100};   // oje.setRenderMode (0 all · 1 range · 2 watchable) · setRenderDistance (0 = 끝 없음)
+  let CAM3={eye:[0,2,6],at:[0,0,0],fov:50,light:[-0.4,1,0.6],amb:0.35,orbit:true,drag:false,yaw:30,pitch:20,dist:6.5,zoom:1,roll:0};
+  const camOrbitK=K=>{const y=K.yaw*D2R,p=K.pitch*D2R,a=K.at;K.eye=[a[0]+K.dist*Math.cos(p)*Math.sin(y),a[1]+K.dist*Math.sin(p),a[2]+K.dist*Math.cos(p)*Math.cos(y)];};
+  const camFromEyeK=K=>{const dx=K.eye[0]-K.at[0],dy=K.eye[1]-K.at[1],dz=K.eye[2]-K.at[2],d=Math.max(1e-9,Math.hypot(dx,dy,dz));K.dist=d;K.pitch=Math.asin(Math.max(-1,Math.min(1,dy/d)))*R2D;K.yaw=Math.atan2(dx,dz)*R2D;};
+  const camOrbit=()=>camOrbitK(CAM3),camFromEye=()=>camFromEyeK(CAM3);
+  const m3Cache=new Map();
+  const mbNew=name=>({name,v:[],p:[]});
+  const mbPart=(m,color)=>{m.p.push({t:[],uv:[],color:color||'',tex:null});return m.p.length-1;};
+  function m3Cube(){
+    if(m3Cache.has('@cube'))return m3Cache.get('@cube');
+    const F=[[[-.5,.5,-.5],[.5,.5,-.5],[.5,.5,.5],[-.5,.5,.5]],[[.5,.5,.5],[.5,.5,-.5],[.5,-.5,-.5],[.5,-.5,.5]],[[.5,.5,-.5],[-.5,.5,-.5],[-.5,-.5,-.5],[.5,-.5,-.5]],
+             [[-.5,.5,-.5],[-.5,.5,.5],[-.5,-.5,.5],[-.5,-.5,-.5]],[[-.5,.5,.5],[.5,.5,.5],[.5,-.5,.5],[-.5,-.5,.5]],[[-.5,-.5,.5],[.5,-.5,.5],[.5,-.5,-.5],[-.5,-.5,-.5]]];
+    const m=mbNew('cube');
+    F.forEach((f,i)=>{const b=i*4;f.forEach(q=>m.v.push(q));const P=mbPart(m);m.p[P].t.push([b,b+3,b+2],[b,b+2,b+1]);m.p[P].uv.push([0,0,0,1,1,1],[0,0,1,1,1,0]);});
+    m3Cache.set('@cube',m);return m;
+  }
+  function m3Sphere(seg){
+    if(m3Cache.has('@sphere'))return m3Cache.get('@sphere');
+    const m=mbNew('sphere'),P=mbPart(m),W=seg*2;
+    for(let i=0;i<=seg;i++)for(let j=0;j<=W;j++){const th=Math.PI*i/seg,ph=2*Math.PI*j/W;m.v.push([0.5*Math.sin(th)*Math.sin(ph),0.5*Math.cos(th),0.5*Math.sin(th)*Math.cos(ph)]);}
+    for(let i=0;i<seg;i++)for(let j=0;j<W;j++){
+      const a=i*(W+1)+j,c=a+W+1,u0=j/W,u1=(j+1)/W,v0=i/seg,v1=(i+1)/seg;
+      if(i<seg-1){m.p[P].t.push([a,c,c+1]);m.p[P].uv.push([u0,v0,u0,v1,u1,v1]);}
+      if(i){m.p[P].t.push([a,c+1,a+1]);m.p[P].uv.push([u0,v0,u1,v1,u1,v0]);}
+    }
+    m3Cache.set('@sphere',m);return m;
+  }
+  function m3Plane(){
+    if(m3Cache.has('@plane'))return m3Cache.get('@plane');
+    const m=mbNew('plane'),P=mbPart(m);m.v.push([-.5,0,-.5],[.5,0,-.5],[.5,0,.5],[-.5,0,.5]);
+    m.p[P].t.push([0,3,2],[0,2,1]);m.p[P].uv.push([0,0,0,1,1,1],[0,0,1,1,1,0]);
+    m3Cache.set('@plane',m);return m;
+  }
+  function m3Panel(pts){   // 3D 공간에 선 얇은 판 (XY · 앞 +Z · 양면 · 부분 1 앞 · 2 뒤) — oje.c 의 m3_panel 과 같음
+    const sq=!pts;if(sq&&m3Cache.has('@panel'))return m3Cache.get('@panel');
+    if(sq)pts=[[-.5,.5],[-.5,-.5],[.5,-.5],[.5,.5]];
+    const m=mbNew('panel'),F=mbPart(m),B=mbPart(m),n=pts.length;let area=0;
+    for(let i=0;i<n;i++){const p=pts[i],q=pts[(i+1)%n];area+=p[0]*q[1]-q[0]*p[1];}
+    const v=[];for(let i=0;i<n;i++){const k=area>=0?i:n-1-i;v.push(m.v.length);m.v.push([pts[k][0],pts[k][1],0]);}   // 반시계 (앞에서 볼 때)
+    for(let i=1;i+1<n;i++){
+      const ix=[v[0],v[i],v[i+1]],jx=[ix[0],ix[2],ix[1]];
+      m.p[F].t.push(ix);m.p[F].uv.push(ix.flatMap(k=>[m.v[k][0]+.5,.5-m.v[k][1]]));
+      m.p[B].t.push(jx);m.p[B].uv.push(jx.flatMap(k=>[.5-m.v[k][0],.5-m.v[k][1]]));   // 뒷면 = 반대 차례 · 그림은 뒤에서 봐도 바로
+    }
+    if(sq)m3Cache.set('@panel',m);return m;
+  }
+  const nums=x=>x&&x.d?x.d.slice():x&&x.items?x.items.map(Number):Array.isArray(x)?x.map(Number):null;
+  function m3Mesh(vv,ff,n){
+    const m=mbNew('mesh'),V=vv&&vv.items,F=ff&&ff.items;
+    if(!V||!F)throw rt('setMesh: 꼭짓점 · 면은 compound ([[x, y, z], …] · [[1, 2, 3], …]) 입니다',n);
+    V.forEach((x,i)=>{const q=nums(x);if(!q||q.length!==3||q.some(v=>!Number.isFinite(v)))throw rt(`setMesh: 꼭짓점 ${i+1} 번이 [x, y, z] 가 아닙니다`,n);m.v.push(q);});
+    F.forEach((x,i)=>{
+      const q=nums(x);if(!q||(q.length!==3&&q.length!==4))throw rt(`setMesh: 면 ${i+1} 번은 꼭짓점 번호 3 개나 4 개입니다`,n);
+      for(const k of q)if(!(k>=1&&k<=m.v.length))throw rt(`setMesh: 면 ${i+1} 번의 꼭짓점 번호 ${k} 이(가) 없습니다 (1 ~ ${m.v.length})`,n);
+      const P=mbPart(m),ix=q.map(k=>Math.trunc(k)-1);
+      if(ix.length===3){m.p[P].t.push(ix);m.p[P].uv.push([0.5,0,0,1,1,1]);}
+      else{m.p[P].t.push([ix[0],ix[1],ix[2]],[ix[0],ix[2],ix[3]]);m.p[P].uv.push([0,0,0,1,1,1],[0,0,1,1,1,0]);}
+    });
+    return m;
+  }
+  const pathJoin=(base,rel)=>{const d=base.includes('/')?base.slice(0,base.lastIndexOf('/')+1):'';const out=[];for(const x of (d+rel.trim().replace(/\\/g,'/')).split('/')){if(x==='.'||x==='')continue;if(x==='..')out.pop();else out.push(x);}return out.join('/');};
+  const hex3=(r,g,b)=>'#'+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v*255))).toString(16).padStart(2,'0')).join('');
+  function m3Obj(path,n){
+    if(m3Cache.has(path))return m3Cache.get(path);
+    const t=prog.files[path];if(typeof t!=='string')throw rt(`프로젝트에 '${path}' 파일이 없습니다`,n);
+    const m=mbNew(path),vt=[],mt=new Map(),pname=[];let cur=-1,ln=0;
+    const mtl=f=>{const tx=prog.files[f];if(typeof tx!=='string')return;let c=null;for(const L of tx.split('\n')){const l=L.trim();if(/^newmtl\s/.test(l)){c={color:'#ffffff',tex:null};mt.set(l.slice(7).trim(),c);}else if(c&&/^Kd\s/.test(l)){const v=l.slice(3).trim().split(/\s+/).map(Number);c.color=hex3(v[0]??1,v[1]??1,v[2]??1);}else if(c&&/^map_Kd\s/.test(l)){const parts=l.slice(7).trim().split(/\s+/);c.tex=pathJoin(f,parts[parts.length-1]);}}};
+    for(const L of t.split('\n')){
+      ln++;const l=L.trim();
+      if(/^v\s/.test(l)){const v=l.slice(2).trim().split(/\s+/).map(Number);m.v.push([v[0]||0,v[1]||0,v[2]||0]);}
+      else if(/^vt\s/.test(l)){const v=l.slice(3).trim().split(/\s+/).map(Number);vt.push([v[0]||0,1-(v[1]||0)]);}
+      else if(/^mtllib\s/.test(l))mtl(pathJoin(path,l.slice(7)));
+      else if(/^usemtl\s/.test(l)){const nm=l.slice(7).trim();cur=pname.indexOf(nm);if(cur<0){const mm=mt.get(nm);cur=mbPart(m,mm?mm.color:'#ffffff');pname[cur]=nm;if(mm&&mm.tex)m.p[cur].tex=mm.tex;}}
+      else if(/^f\s/.test(l)){
+        if(cur<0){cur=mbPart(m,'#ffffff');pname[cur]='';}
+        const vs=[],ts=[];
+        for(const w of l.slice(2).trim().split(/\s+/)){const q=w.split('/'),a=parseInt(q[0],10),c=q[1]?parseInt(q[1],10):0;const A=a<0?m.v.length+a:a-1,T=c<0?vt.length+c:c?c-1:-1;
+          if(!(A>=0&&A<m.v.length))throw rt(`${path}:${ln}  면의 꼭짓점 번호 ${a} 이(가) 없습니다`,n);vs.push(A);ts.push(T>=0&&T<vt.length?T:-1);}
+        for(let k=1;k+1<vs.length;k++){const q=[0,k,k+1],has=q.every(z=>ts[z]>=0);m.p[cur].t.push([vs[0],vs[k],vs[k+1]]);m.p[cur].uv.push(has?q.flatMap(z=>vt[ts[z]]):null);}
+      }
+    }
+    if(!m.v.length||!m.p.length)throw rt(`'${path}' 에 면이 없습니다 (v · f 줄이 필요합니다)`,n);
+    m3Cache.set(path,m);
+    io.sys&&io.sys(`🧊 모델 '${path}' — 꼭짓점 ${m.v.length} · 삼각형 ${m.p.reduce((a,p)=>a+p.t.length,0)} · 부분 ${m.p.length}`);
+    return m;
+  }
+  const mat3=(a,n)=>{if(!a||a.r!==1||a.c!==3)throw rt('matrix[1, 3] 행렬 ([x, y, z]) 이 필요합니다',n);return a.d.slice();};
+  function faceNew(m,k,color,old){
+    const fid=m.m3.fids[k],f={id:fid,kind:'f3d',pos:{r:1,c:2,d:[0,0]},scale:{r:1,c:2,d:[0,0]},color,vel:{r:1,c:2,d:[0,0]},m3:{owner:m.id,part:k},parent:m.id};
+    if(old&&old.kind==='f3d'){f.texture=old.texture;f.alpha=old.alpha;f.tags=old.tags;f.btn=old.btn;f.bst=old.bst;f.texRot=old.texRot;}
+    if(!kids.has(m.id))kids.set(m.id,new Set());kids.get(m.id).add(fid);objects.set(fid,f);return f;
+  }
+  function modelPut(id,md,pos,size,color,n){
+    if(!id)throw rt('오브젝트 id 가 비어 있습니다',n);
+    if(/[<>]/.test(id))throw rt('모델 id 에 < > 는 쓸 수 없습니다 (태그는 oje.tagObj 로)',n);
+    camName(id,n);
+    const old=objects.get(id);if(old&&old.kind!=='m3d')throw rt(`'${id}' 은(는) 이미 3D 모델이 아닌 오브젝트입니다`,n);
+    const no=keepRel(old,{id,kind:'m3d',pos:{r:1,c:2,d:[pos[0],pos[1]]},scale:{r:1,c:2,d:[size[0],size[1]]},color,vel:velNew(old),
+      m3:{model:md,z:pos[2],sz:size[2],rot:old&&old.m3?old.m3.rot.slice():[0,0,0],fids:md.p.map((_,k)=>`${id}_${k+1}`)}});
+    if(old&&old.m3)for(const k in old.m3)if(k[0]==='b'||k==='glow'||k==='glowC'||k==='lightK'||k==='lightC')no.m3[k]=old.m3[k];   // 같은 id 로 다시 만들어도 jook 몸은 그대로
+    const keepCol=old&&old.color===color;
+    objects.set(id,no);
+    md.p.forEach((pt,k)=>{const of=objects.get(no.m3.fids[k]);faceNew(no,k,keepCol&&of&&of.kind==='f3d'?of.color:(pt.color&&!old&&color==='#ffffff'?pt.color:color),of);});
+    redraw();if(!old)born(no,n);return no;
+  }
+  const modelOf=(c,env)=>{const o=objOf(idArg(c,0,env),c);if(o.kind!=='m3d')throw rt(`'${o.id}' 은(는) 3D 모델이 아닙니다 (oje.setCube 등으로 만든 것만)`,c);return o;};
+  // 이동 · 돌림 트윈 + 끌어 돌리기 + SeongBin 따라가기 — 화면 프레임마다 (돌 때만)
+  const t3=new Map();let ojeRq=0;
+  const m3Set=(o,prop,v)=>{if(prop===0){o.pos.d[0]=v[0];o.pos.d[1]=v[1];o.m3.z=v[2];}else o.m3.rot=v.slice();};
+  function t3Add(o,prop,to,ms){
+    t3.delete(o.id+'|'+prop);
+    if(!(ms>0)){m3Set(o,prop,to);redraw();return;}
+    const t={id:o.id,prop,from:prop===0?[o.pos.d[0],o.pos.d[1],o.m3.z]:o.m3.rot.slice(),to:to.slice(),start:performance.now(),ms,ease:null};t3.set(o.id+'|'+prop,t);ojeKick();return t;
+  }
+  let dragHeld=false,dragL=[0,0];
+  function ojeStep(){
+    ojeRq=0;if(ojeGen!==OJE_GEN)return;let more=false;const now=performance.now();
+    for(const [k,t] of t3){const o=objects.get(t.id);if(!o||o.kind!=='m3d'){t3.delete(k);continue;}let q=Math.min(1,(now-t.start)/t.ms);if(t.ease&&q<1)q=t.ease(q);m3Set(o,t.prop,t.from.map((v,i)=>v+(t.to[i]-v)*q));redraw();if(q>=1)t3.delete(k);else more=true;}
+    if(CAM3.drag&&io.dis&&io.dis.clicked&&io.dis.mouse){
+      if(io.dis.clicked()){const m=io.dis.mouse();if(dragHeld&&(m[0]!==dragL[0]||m[1]!==dragL[1])){CAM3.yaw-=(m[0]-dragL[0])*0.4;CAM3.pitch=Math.max(-89,Math.min(89,CAM3.pitch-(m[1]-dragL[1])*0.4));CAM3.orbit=true;camOrbit();redraw();}dragHeld=true;dragL=m;}
+      else dragHeld=false;
+      more=true;
+    }
+    if(yunOn&&yunStep(now))more=true;
+    if(boxOn){boxStep();more=true;}   // jook 물리 (화면 프레임마다)
+    if(more&&!ojeStop)ojeRq=raf0(ojeStep);
+  }
+  let ojeStop=false;
+  // jook — obJector 의 3D 충돌 (0.9.2 · colliders 의 3D 판 · 뉴턴 역학) — 실행기 gfx.c 의 boxCall · boxStep 과 같음
+  //   몸 = 3D 모델에 붙은 상자 · 공 (o.m3.body 1 · 2) · 모델이 없으면 보이지 않는 벽 (model null · 그리지 않음)
+  let JOOK_ROT=0,BOX_VIS=0,boxOn=false,boxGrav=1,boxLast=0,boxN=0;const BOX_G=9.8;
+  const bodyV=o=>o.m3.bvel||(o.m3.bvel=[0,0,0]);
+  const I3=[1,0,0,0,1,0,0,0,1];
+  function rotMat(rot){   // 크기 → Z → X → Y 차례 (render3d 와 같음) · R[행 * 3 + 열]
+    const x=rot[0]*D2R,y=rot[1]*D2R,z=rot[2]*D2R,cx=Math.cos(x),sx=Math.sin(x),cy=Math.cos(y),sy=Math.sin(y),cz=Math.cos(z),sz=Math.sin(z);
+    const A=[cy,sy*sx,sy*cx,0,cx,-sx,-sy,cy*sx,cy*cx],Z=[cz,-sz,0,sz,cz,0,0,0,1],R=new Array(9);
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++)R[i*3+j]=A[i*3]*Z[j]+A[i*3+1]*Z[3+j]+A[i*3+2]*Z[6+j];
+    return R;
+  }
+  function rotEul(R,rot){
+    let sx=-R[5];if(sx>1)sx=1;if(sx<-1)sx=-1;
+    if(Math.abs(sx)<0.999999){rot[0]=Math.asin(sx)/D2R;rot[1]=Math.atan2(R[2],R[8])/D2R;rot[2]=Math.atan2(R[3],R[4])/D2R;}
+    else{rot[0]=sx>0?90:-90;rot[2]=0;rot[1]=Math.atan2(-R[6],R[0])/D2R;}
+  }
+  const mvR=(R,v)=>[R[0]*v[0]+R[1]*v[1]+R[2]*v[2],R[3]*v[0]+R[4]*v[1]+R[5]*v[2],R[6]*v[0]+R[7]*v[1]+R[8]*v[2]];
+  const mvRT=(R,v)=>[R[0]*v[0]+R[3]*v[1]+R[6]*v[2],R[1]*v[0]+R[4]*v[1]+R[7]*v[2],R[2]*v[0]+R[5]*v[1]+R[8]*v[2]];
+  const cross3=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const bodyR=o=>o.m3.brot?rotMat(o.m3.rot):I3;
+  function bodyC(o){const m=o.m3,d=m.brot?mvR(rotMat(m.rot),m.boff):m.boff;return [o.pos.d[0]+d[0],o.pos.d[1]+d[1],m.z+d[2]];}
+  function bodyCom(o){const c=bodyC(o);if(!o.m3.brot)return c;const d=mvR(rotMat(o.m3.rot),o.m3.bcom);return [c[0]+d[0],c[1]+d[1],c[2]+d[2]];}
+  function bodyMove(o,d){o.pos.d[0]+=d[0];o.pos.d[1]+=d[1];o.m3.z+=d[2];}
+  function bodyInvM(o){
+    const m=o.m3;if(m.banch||!m.model)return 0;
+    const ms=m.bmass>0?m.bmass:(m.bdens>0?m.bdens:1)*(m.body===2?4.18879*m.brad*m.brad*m.brad:m.bsize[0]*m.bsize[1]*m.bsize[2]);
+    return ms>1e-12?1/ms:1e12;
+  }
+  function bodyHit(a,b){   // a 에서 b 쪽 방향 n · 겹친 깊이 — 안 겹치면 null
+    let ca=bodyC(a),cb=bodyC(b),A=a.m3,B=b.m3,flip=false,n=[0,0,0],depth;
+    if(A.body===1&&B.body===2){[a,b]=[b,a];[A,B]=[B,A];[ca,cb]=[cb,ca];flip=true;}
+    if(A.body===1&&B.body===1){
+      let best=1e300,ax=-1;
+      for(let q=0;q<3;q++){const d=cb[q]-ca[q],o=(A.bsize[q]+B.bsize[q])/2-Math.abs(d);if(o<=0)return null;if(o<best){best=o;ax=q;}}
+      n[ax]=cb[ax]>=ca[ax]?1:-1;depth=best;
+    }else if(A.body===2&&B.body===2){
+      const d=[cb[0]-ca[0],cb[1]-ca[1],cb[2]-ca[2]],L=Math.hypot(...d),o=A.brad+B.brad-L;if(o<=0)return null;
+      n=L<1e-9?[0,1,0]:d.map(v=>v/L);depth=o;
+    }else{   // 공 (a) · 상자 (b)
+      const q3=[];let inside=true;
+      for(let q=0;q<3;q++){const h=B.bsize[q]/2,lo=cb[q]-h,hi=cb[q]+h;q3[q]=Math.max(lo,Math.min(hi,ca[q]));if(ca[q]<lo||ca[q]>hi)inside=false;}
+      if(!inside){const d=[q3[0]-ca[0],q3[1]-ca[1],q3[2]-ca[2]],L=Math.hypot(...d);if(L>=A.brad||L<1e-12)return null;n=d.map(v=>v/L);depth=A.brad-L;}
+      else{let best=1e300,ax=0,sg=1;for(let q=0;q<3;q++){const h=B.bsize[q]/2,dl=ca[q]-(cb[q]-h),dh=(cb[q]+h)-ca[q];if(dl<best){best=dl;ax=q;sg=1;}if(dh<best){best=dh;ax=q;sg=-1;}}n[ax]=sg;depth=best+A.brad;}
+    }
+    if(flip)n=n.map(v=>-v);
+    return [n,depth];
+  }
+  function bodyResolve(a,b,h){
+    const H=bodyHit(a,b);if(!H)return;const [n,dep]=H;
+    const ia=bodyInvM(a),ib=bodyInvM(b),s=ia+ib;
+    a.m3.bcolN=boxN;a.m3.bcolWith=b.id;b.m3.bcolN=boxN;b.m3.bcolWith=a.id;
+    if(s<=0)return;
+    bodyMove(a,n.map(v=>-v*dep*ia/s));bodyMove(b,n.map(v=>v*dep*ib/s));
+    const va=bodyV(a),vb=bodyV(b),vn=(vb[0]-va[0])*n[0]+(vb[1]-va[1])*n[1]+(vb[2]-va[2])*n[2];
+    if(vn>=0)return;
+    let e=Math.max(a.m3.be||0,b.m3.be||0);if(-vn<BOX_G*Math.abs(boxGrav)*h*4+0.05)e=0;   // 아주 느린 부딪힘 (놓여 있음) 은 튀지 않음
+    const j=-(1+e)*vn/s;for(let q=0;q<3;q++){va[q]-=j*ia*n[q];vb[q]+=j*ib*n[q];}
+    const fa=a.m3.bfricSet?a.m3.bfric:0.5,fb=b.m3.bfricSet?b.m3.bfric:0.5,mu=Math.sqrt(fa*fb);   // 쿨롱 마찰
+    if(mu>0){
+      const rv=[vb[0]-va[0],vb[1]-va[1],vb[2]-va[2]],rn=dot3(rv,n),t=[rv[0]-rn*n[0],rv[1]-rn*n[1],rv[2]-rn*n[2]],tl=Math.hypot(...t);
+      if(tl>1e-9){const jt=Math.min(tl/s,mu*j);for(let q=0;q<3;q++){const d=t[q]/tl*jt;va[q]+=d*ia;vb[q]-=d*ib;}}
+    }
+  }
+  function bodyIinv(o,im,R){   // 세계 관성의 역 (3×3) · 안 돌면 0
+    const Iw=[0,0,0,0,0,0,0,0,0],m=o.m3;if(!m.brot||im<=0||im>=1e12)return Iw;
+    const ms=1/im,c2=dot3(m.bcom,m.bcom);let I;
+    if(m.body===2)I=[0.4*ms*m.brad*m.brad,0.4*ms*m.brad*m.brad,0.4*ms*m.brad*m.brad];
+    else{const w=m.bsize[0],h=m.bsize[1],d=m.bsize[2];I=[ms*(h*h+d*d)/12,ms*(w*w+d*d)/12,ms*(w*w+h*h)/12];}
+    I=I.map(v=>1/(v+ms*c2+1e-12));
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++)Iw[i*3+j]=R[i*3]*I[0]*R[j*3]+R[i*3+1]*I[1]*R[j*3+1]+R[i*3+2]*I[2]*R[j*3+2];
+    return Iw;
+  }
+  function boxClamp(p,C,R,h){const l=mvRT(R,[p[0]-C[0],p[1]-C[1],p[2]-C[2]]).map((v,q)=>Math.max(-h[q],Math.min(h[q],v))),w=mvR(R,l);return [C[0]+w[0],C[1]+w[1],C[2]+w[2]];}
+  function bodyContacts(a,b){   // {n (a → b), dep, pts, pd} 또는 null
+    const A=a.m3,B=b.m3,ca=bodyC(a),cb=bodyC(b),Ra=bodyR(a),Rb=bodyR(b);
+    if(A.body===2&&B.body===2){
+      const d=[cb[0]-ca[0],cb[1]-ca[1],cb[2]-ca[2]],L=Math.hypot(...d),o=A.brad+B.brad-L;if(o<=0)return null;
+      const n=L<1e-9?[0,1,0]:d.map(v=>v/L);
+      return {n,dep:o,pts:[ca.map((v,q)=>v+n[q]*(A.brad-o/2))],pd:[o]};
+    }
+    if(A.body===2||B.body===2){   // 공 · 상자
+      const flip=A.body===1,S=flip?B:A,X=flip?A:B,cs=flip?cb:ca,cx=flip?ca:cb,Rx=flip?Ra:Rb,h=[X.bsize[0]/2,X.bsize[1]/2,X.bsize[2]/2];
+      const l=mvRT(Rx,[cs[0]-cx[0],cs[1]-cx[1],cs[2]-cx[2]]),q3=[];let inside=true,nl,dep;
+      for(let q=0;q<3;q++){q3[q]=Math.max(-h[q],Math.min(h[q],l[q]));if(q3[q]!==l[q])inside=false;}
+      if(!inside){const e=[q3[0]-l[0],q3[1]-l[1],q3[2]-l[2]],L=Math.hypot(...e);if(L>=S.brad||L<1e-12)return null;nl=e.map(v=>v/L);dep=S.brad-L;}
+      else{let best=1e300,ax=0,sg=1;for(let q=0;q<3;q++){const dl=l[q]+h[q],dh=h[q]-l[q];if(dl<best){best=dl;ax=q;sg=1;}if(dh<best){best=dh;ax=q;sg=-1;}}nl=[0,0,0];nl[ax]=sg;dep=best+S.brad;q3[ax]=sg>0?-h[ax]:h[ax];}
+      let n=mvR(Rx,nl);const w=mvR(Rx,q3);if(flip)n=n.map(v=>-v);
+      return {n,dep,pts:[[cx[0]+w[0],cx[1]+w[1],cx[2]+w[2]]],pd:[dep]};
+    }
+    const ha=A.bsize.map(v=>v/2),hb=B.bsize.map(v=>v/2),d=[cb[0]-ca[0],cb[1]-ca[1],cb[2]-ca[2]],ax=[];
+    for(let i=0;i<3;i++)ax.push([Ra[i],Ra[3+i],Ra[6+i]]);
+    for(let i=0;i<3;i++)ax.push([Rb[i],Rb[3+i],Rb[6+i]]);
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++){const c=cross3(ax[i],ax[3+j]),L=Math.hypot(...c);if(L<1e-6)continue;ax.push(c.map(v=>v/L));}
+    let best=1e300,bi=-1;
+    for(let k=0;k<ax.length;k++){
+      let ra=0,rb=0;for(let q=0;q<3;q++){ra+=ha[q]*Math.abs(dot3(ax[q],ax[k]));rb+=hb[q]*Math.abs(dot3(ax[3+q],ax[k]));}
+      const ov=ra+rb-Math.abs(dot3(d,ax[k]));if(ov<=0)return null;
+      if(k>=6?ov<best*0.95-1e-6:ov<best){best=ov;bi=k;}
+    }
+    const sg=dot3(d,ax[bi])<0?-1:1,n=ax[bi].map(v=>v*sg),pts=[],pd=[];
+    if(bi<6){   // 면 접촉: 상대 면 (사각형) 을 기준 면의 네 옆면으로 자르고, 기준 면 안쪽에 들어간 점이 접점
+      const ra_=bi<3,Cr=ra_?ca:cb,Rr=ra_?Ra:Rb,hr=ra_?ha:hb,Ci=ra_?cb:ca,Ri=ra_?Rb:Ra,hi=ra_?hb:ha,axr=bi%3,nf=ra_?n:n.map(v=>-v);
+      const nl=mvRT(Rr,nf),sgr=nl[axr]<0?-1:1,ni=mvRT(Ri,nf);let fa=0;for(let q=1;q<3;q++)if(Math.abs(ni[q])>Math.abs(ni[fa]))fa=q;
+      const sgi=ni[fa]>0?-1:1,u=(fa+1)%3,v=(fa+2)%3;let poly=[];
+      for(let k=0;k<4;k++){const l=[0,0,0];l[fa]=sgi*hi[fa];l[u]=(k===0||k===3?-1:1)*hi[u];l[v]=(k<2?-1:1)*hi[v];const w=mvR(Ri,l);poly.push(mvRT(Rr,[Ci[0]+w[0]-Cr[0],Ci[1]+w[1]-Cr[1],Ci[2]+w[2]-Cr[2]]));}
+      for(let pl=0;pl<4&&poly.length;pl++){
+        const a2=(axr+1+(pl>>1))%3,sgp=pl%2?-1:1,lim=hr[a2],out=[];
+        for(let k=0;k<poly.length;k++){
+          const P=poly[k],Q=poly[(k+1)%poly.length],dp=sgp*P[a2]-lim,dq=sgp*Q[a2]-lim;
+          if(dp<=0)out.push(P.slice());
+          if((dp<0)!==(dq<0)&&out.length<16){const t=dp/(dp-dq);out.push(P.map((x,q)=>x+(Q[q]-x)*t));}
+        }
+        poly=out;
+      }
+      for(const P of poly){
+        if(pts.length>=16)break;
+        if(sgr*P[axr]-hr[axr]>1e-6)continue;
+        const w=mvR(Rr,P);pts.push([Cr[0]+w[0],Cr[1]+w[1],Cr[2]+w[2]]);pd.push(hr[axr]-sgr*P[axr]);
+      }
+    }
+    if(!pts.length){const p1=boxClamp(cb,ca,Ra,ha),p2=boxClamp(ca,cb,Rb,hb);pts.push(p1.map((v,q)=>(v+p2[q])/2));pd.push(best);}
+    return {n,dep:best,pts,pd};
+  }
+  function bodyPrep(a,b,h){
+    const K=bodyContacts(a,b);if(!K)return null;
+    const ia=bodyInvM(a),ib=bodyInvM(b),s=ia+ib,n=K.n;
+    a.m3.bcolN=boxN;a.m3.bcolWith=b.id;b.m3.bcolN=boxN;b.m3.bcolWith=a.id;
+    if(s<=0)return null;
+    const C={a,b,np:K.pts.length,n,ia,ib,s,Ia:bodyIinv(a,ia,bodyR(a)),Ib:bodyIinv(b,ib,bodyR(b)),ra:[],rb:[],kn:[],bias:[],jn:[],jt:[],za:[0,0,0],zb:[0,0,0],zwa:[0,0,0],zwb:[0,0,0]};
+    const cd=Math.max(0,K.dep-0.05)*0.8,da=n.map(v=>-v*cd*ia/s),db=n.map(v=>v*cd*ib/s);   // 크게 겹친 것만 바로 옮김
+    bodyMove(a,da);bodyMove(b,db);
+    const ga=bodyCom(a),gb=bodyCom(b);
+    const va=ia?bodyV(a):C.za,wa=ia?a.m3.bw:C.zwa,vb=ib?bodyV(b):C.zb,wb=ib?b.m3.bw:C.zwb;
+    const fa=a.m3.bfricSet?a.m3.bfric:0.5,fb=b.m3.bfricSet?b.m3.bfric:0.5,e0=Math.max(a.m3.be||0,b.m3.be||0);C.mu=Math.sqrt(fa*fb);
+    for(let k=0;k<C.np;k++){
+      const p=K.pts[k].map((v,q)=>v+(da[q]*ia+db[q]*ib)/s),ra=[p[0]-ga[0],p[1]-ga[1],p[2]-ga[2]],rb=[p[0]-gb[0],p[1]-gb[1],p[2]-gb[2]];
+      C.ra[k]=ra;C.rb[k]=rb;
+      C.kn[k]=s+dot3(n,cross3(mvR(C.Ia,cross3(ra,n)),ra))+dot3(n,cross3(mvR(C.Ib,cross3(rb,n)),rb));
+      const u1=cross3(wa,ra),u2=cross3(wb,rb),rv=[0,1,2].map(q=>vb[q]+u2[q]-va[q]-u1[q]);
+      const vn=dot3(rv,n);let e=e0;if(-vn<BOX_G*Math.abs(boxGrav)*h*4+0.05)e=0;
+      C.bias[k]=Math.max(vn<0?-e*vn:0,0.2/h*Math.max(0,K.pd[k]-cd-0.004));C.jn[k]=0;C.jt[k]=[0,0,0];
+    }
+    return C;
+  }
+  function bodySolve(C){
+    const n=C.n,s=C.s,va=C.ia?bodyV(C.a):C.za,wa=C.ia?C.a.m3.bw:C.zwa,vb=C.ib?bodyV(C.b):C.zb,wb=C.ib?C.b.m3.bw:C.zwb;
+    for(let k=0;k<C.np;k++){
+      const ra=C.ra[k],rb=C.rb[k],u1=cross3(wa,ra),u2=cross3(wb,rb),rv=[0,1,2].map(q=>vb[q]+u2[q]-va[q]-u1[q]);
+      const vn=dot3(rv,n),nj=Math.max(C.jn[k]+(C.bias[k]-vn)/C.kn[k],0),dj=nj-C.jn[k];C.jn[k]=nj;
+      const J=n.map(v=>v*dj);
+      if(C.mu>0){
+        const t=[rv[0]-vn*n[0],rv[1]-vn*n[1],rv[2]-vn*n[2]],tl=Math.hypot(...t);
+        if(tl>1e-9){
+          const tu=t.map(v=>v/tl),kt=s+dot3(tu,cross3(mvR(C.Ia,cross3(ra,tu)),ra))+dot3(tu,cross3(mvR(C.Ib,cross3(rb,tu)),rb)),lim=C.mu*C.jn[k];
+          let nt=C.jt[k].map((v,q)=>v-tu[q]*tl/kt);const L=Math.hypot(...nt);if(L>lim)nt=nt.map(v=>v*lim/L);
+          for(let q=0;q<3;q++){J[q]+=nt[q]-C.jt[k][q];}C.jt[k]=nt;
+        }
+      }
+      const t1=mvR(C.Ia,cross3(ra,J)),t2=mvR(C.Ib,cross3(rb,J));
+      for(let q=0;q<3;q++){va[q]-=J[q]*C.ia;vb[q]+=J[q]*C.ib;wa[q]-=t1[q];wb[q]+=t2[q];}
+    }
+  }
+  function bodySpin(o,h){   // ω (rad/s · 세계) 만큼 무게 중심을 축으로
+    const m=o.m3,w=Math.hypot(...m.bw);if(w<1e-9)return;
+    const g0=bodyCom(o),ang=w*h,k=m.bw.map(v=>v/w),c=Math.cos(ang),s_=Math.sin(ang),t=1-c;
+    const dR=[t*k[0]*k[0]+c,t*k[0]*k[1]-s_*k[2],t*k[0]*k[2]+s_*k[1],t*k[0]*k[1]+s_*k[2],t*k[1]*k[1]+c,t*k[1]*k[2]-s_*k[0],t*k[0]*k[2]-s_*k[1],t*k[1]*k[2]+s_*k[0],t*k[2]*k[2]+c];
+    const R=rotMat(m.rot),Rn=new Array(9);
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++)Rn[i*3+j]=dR[i*3]*R[j]+dR[i*3+1]*R[3+j]+dR[i*3+2]*R[6+j];
+    rotEul(Rn,m.rot);
+    const wv=mvR(rotMat(m.rot),[m.boff[0]+m.bcom[0],m.boff[1]+m.bcom[1],m.boff[2]+m.bcom[2]]);
+    o.pos.d[0]=g0[0]-wv[0];o.pos.d[1]=g0[1]-wv[1];m.z=g0[2]-wv[2];
+    const damp=1-0.05*h;for(let q=0;q<3;q++)m.bw[q]*=damp;
+  }
+  function bodyOverlapAABB(a,b){
+    const ca=bodyC(a),cb=bodyC(b);
+    for(let q=0;q<3;q++){const ha=a.m3.body===2?a.m3.brad:a.m3.bsize[q]/2,hb=b.m3.body===2?b.m3.brad:b.m3.bsize[q]/2;if(Math.abs(cb[q]-ca[q])>ha+hb)return false;}
+    return true;
+  }
+  function boxStep(){
+    if(!boxOn)return;
+    const now=performance.now();let dt=(now-boxLast)/1000;boxLast=now;if(dt>0.05)dt=0.05;if(dt<=0)return;
+    const B=[];for(const o of objects.values())if(o.kind==='m3d'&&o.m3&&o.m3.body&&live(o))B.push(o);
+    for(const o of B){   // 회전 물리 (jook.enableColRot) 를 켜고 끈 것을 몸마다 맞춤
+      const m=o.m3;if(m.brot===JOOK_ROT)continue;
+      const R=rotMat(m.rot);
+      if(JOOK_ROT)m.boff=mvRT(R,m.boff);else{m.boff=mvR(R,m.boff);m.bw=[0,0,0];}
+      m.brot=JOOK_ROT;
+    }
+    const sub=Math.min(12,Math.max(1,Math.ceil(dt*240))),h=dt/sub;let moved=false;
+    boxN++;
+    for(let st=0;st<sub;st++){
+      for(const o of B){
+        const m=o.m3;if(m.btrig||bodyInvM(o)===0)continue;
+        const v=bodyV(o);
+        if(m.bgrav)v[1]-=BOX_G*boxGrav*h;
+        if(v[0]!==0||v[1]!==0||v[2]!==0){bodyMove(o,[v[0]*h,v[1]*h,v[2]*h]);moved=true;}
+        if(m.brot&&(m.bw[0]!==0||m.bw[1]!==0||m.bw[2]!==0)){bodySpin(o,h);moved=true;}
+      }
+      const CT=[];
+      for(let i=0;i<B.length;i++)for(let j=i+1;j<B.length;j++){
+        const a=B[i],b=B[j];
+        if(a.m3.btrig||b.m3.btrig)continue;
+        if(bodyInvM(a)===0&&bodyInvM(b)===0)continue;
+        if(a.m3.brot||b.m3.brot){const C=bodyPrep(a,b,h);if(C)CT.push(C);}
+        else bodyResolve(a,b,h);
+      }
+      for(let it=0;it<12&&CT.length;it++)for(const C of CT)bodySolve(C);
+    }
+    for(const o of B){   // 트리거
+      const m=o.m3;if(!m.btrig)continue;
+      let hit='';for(const b of B)if(b!==o&&!b.m3.btrig&&bodyOverlapAABB(o,b)){hit=b.id;break;}
+      if(hit){m.bisTrig=1;m.btrigId=hit;}else if(!m.bhold){m.bisTrig=0;m.btrigId='';}
+    }
+    if(moved)redraw();
+  }
+  function bodyOf(c,env){
+    let o=objOf(idArg(c,0,env),c);if(o.kind==='f3d')o=objOf(o.m3.owner,c);
+    if(o.kind!=='m3d'||!o.m3||!o.m3.body)throw rt(`'${o.id}' 에 jook 몸이 없습니다 (jook.setBox · setBall 로 먼저 붙이십시오)`,c);
+    return o;
+  }
+  function bodyPut(c,id,ctr){
+    if(!id)throw rt('id 가 비어 있습니다',c);
+    let o=objects.get(id);if(o&&o.kind==='f3d')o=objects.get(o.m3.owner);
+    if(o&&o.kind!=='m3d')throw rt(`'${id}' 은(는) 3D 모델이 아닙니다 (jook 는 obJector 의 3D 모델에 붙음)`,c);
+    if(!o){camName(id,c);o={id,kind:'m3d',pos:{r:1,c:2,d:[ctr[0],ctr[1]]},scale:{r:1,c:2,d:[1,1]},color:'#000000',vel:{r:1,c:2,d:[0,0]},m3:{model:null,z:ctr[2],sz:1,rot:[0,0,0],fids:[]}};objects.set(id,o);born(o,c);}
+    const m=o.m3;
+    if(!m.bvel)Object.assign(m,{bvel:[0,0,0],bw:[0,0,0],bcom:[0,0,0],bsize:[1,1,1],brad:0.5,be:0,bgrav:0,banch:0,bmass:0,bdens:0,bfric:0.5,bfricSet:0,btrig:0,bhold:0,bisTrig:0,btrigId:'',bcolN:-1,bcolWith:'',brot:0});
+    m.boff=[ctr[0]-o.pos.d[0],ctr[1]-o.pos.d[1],ctr[2]-m.z];
+    if(!boxOn){boxOn=true;boxLast=performance.now();}
+    ojeKick();return o;
+  }
+  function boxCall(c,env,n){
+    const A=c.args,num=k=>+ev(A[k],env),bit=k=>ev(A[k],env)!==0?1:0;
+    if(n==='setGravity'){boxGrav=num(0);return;}
+    if(n==='enableColRot'){JOOK_ROT=bit(0);return;}   // 모든 jook 몸의 회전 물리 켜기 · 끄기 (처음 끔)
+    if(n==='setBoxVisible'){BOX_VIS=bit(0);redraw();return;}
+    if(!objOn)throw rt(NOOBJ,c);
+    if(n==='setBox'||n==='setTrigger'){
+      const p=mat3(ev(A[0],env),A[0]),sz=mat3(ev(A[1],env),A[1]);
+      if(!sz.every(v=>v>0))throw rt('크기는 0 보다 커야 합니다',A[1]);
+      const o=bodyPut(c,idArg(c,2,env),p),m=o.m3;m.body=1;m.bsize=sz;
+      if(n==='setTrigger'){m.btrig=1;m.bhold=bit(3);m.bisTrig=0;m.btrigId='';}
+      else{const e=num(3);if(!(e>=0&&e<=1))throw rt('탄성계수는 0 ~ 1 입니다',A[3]);m.be=e;m.bgrav=bit(4);m.btrig=0;}
+      redraw();return;
+    }
+    if(n==='setBall'){
+      const p=mat3(ev(A[0],env),A[0]),r=num(1);if(!(r>0))throw rt('반지름은 0 보다 커야 합니다',A[1]);
+      const o=bodyPut(c,idArg(c,2,env),p),m=o.m3,e=num(3);if(!(e>=0&&e<=1))throw rt('탄성계수는 0 ~ 1 입니다',A[3]);
+      m.body=2;m.brad=r;m.be=e;m.bgrav=bit(4);m.btrig=0;redraw();return;
+    }
+    if(n==='setMaterial')return matSet(c,env);
+    const o=bodyOf(c,env),m=o.m3;
+    if(n==='setObjMaterialAs'){const t=matOf(c,env,1);m.bfric=t.f;m.bfricSet=1;m.bdens=t.d;m.bmass=0;m.be=t.e;return;}
+    if(n==='setCenter'||n==='setMassCenter'){m.bcom=mat3(ev(A[1],env),A[1]);return;}   // 무게 중심 (몸 가운데 기준 · 돌리기 전 좌표) — 회전 물리는 jook.enableColRot(true)
+    if(n==='setVelocity'){m.bvel=mat3(ev(A[1],env),A[1]);return;}
+    if(n==='setSpin'){m.bw=mat3(ev(A[1],env),A[1]).map(v=>v*D2R);return;}
+    if(n==='setVelocityX'||n==='setVelocityY'||n==='setVelocityZ'){const v=num(1);if(!Number.isFinite(v))throw rt('속도가 수가 아닙니다',A[1]);m.bvel[n.charCodeAt(11)-88]=v;return;}
+    if(n==='push'){const J=mat3(ev(A[1],env),A[1]),im=bodyInvM(o);for(let q=0;q<3;q++)m.bvel[q]+=J[q]*im;return;}
+    if(n==='setFriction'){const f=num(1);if(!(f>=0))throw rt('마찰계수는 0 이상입니다 (0 = 미끄러움)',A[1]);m.bfric=f;m.bfricSet=1;return;}
+    if(n==='setMass'){const ms=num(1);if(!(ms>0))throw rt('질량은 0 보다 커야 합니다',A[1]);m.bmass=ms;return;}
+    if(n==='setAnchor'){m.banch=bit(1);if(m.banch){m.bvel=[0,0,0];m.bw=[0,0,0];}return;}
+  }
+  // YunMint — 3D 카메라 (메인 카메라 = CAM3 그 자체 · oje.setCamera · orbitCamera · orbitDrag 도 메인에 · 다른 카메라는 사본 · 빛 · 끌기는 카메라와 따로) — 실행기 gfx.c 의 yunCall 과 같음
+  let yunOn=false,yunMain=-1;const YUN=[];
+  const ycam=i=>i===yunMain?CAM3:YUN[i].c;
+  const camClone=K=>({...K,eye:K.eye.slice(),at:K.at.slice(),light:K.light.slice()});
+  const lookAngles=K=>{const f=[K.at[0]-K.eye[0],K.at[1]-K.eye[1],K.at[2]-K.eye[2]],L=Math.max(1e-9,Math.hypot(...f));return[Math.asin(Math.max(-1,Math.min(1,f[1]/L)))*R2D,Math.atan2(f[0],f[2])*R2D,K.roll||0];};
+  const lookSet=(K,a)=>{const f=[K.at[0]-K.eye[0],K.at[1]-K.eye[1],K.at[2]-K.eye[2]],L=Math.hypot(...f)||1,p=Math.max(-89.9,Math.min(89.9,a[0]))*D2R,y=a[1]*D2R;
+    K.at=[K.eye[0]+L*Math.cos(p)*Math.sin(y),K.eye[1]+L*Math.sin(p),K.eye[2]+L*Math.cos(p)*Math.cos(y)];K.roll=a[2];camFromEyeK(K);};
+  const yunMoveTo=(K,e)=>{for(let q=0;q<3;q++){K.at[q]+=e[q]-K.eye[q];K.eye[q]=e[q];}};
+  function yunStep(now){   // 돌거나 움직이거나 따라가는 카메라가 있으면 true
+    let more=false;
+    YUN.forEach((y,i)=>{const K=ycam(i);let ch=false;
+      if(y.mv){const t=Math.min(1,(now-y.mv.s)/y.mv.ms);yunMoveTo(K,y.mv.f.map((v,q)=>v+(y.mv.t[q]-v)*t));camFromEyeK(K);ch=true;if(t>=1)y.mv=null;else more=true;}
+      if(y.rv){const t=Math.min(1,(now-y.rv.s)/y.rv.ms);lookSet(K,y.rv.f.map((v,q)=>v+(y.rv.t[q]-v)*t));ch=true;if(t>=1)y.rv=null;else more=true;}
+      if(y.follow){more=true;let tg=objects.get(y.follow);if(tg&&tg.kind==='f3d')tg=objects.get(tg.m3.owner);
+        if(tg&&tg.kind==='m3d'){const at=[tg.pos.d[0],tg.pos.d[1],tg.m3.z];if(at.some((v,q)=>v!==K.at[q])){for(let q=0;q<3;q++){K.eye[q]+=at[q]-K.at[q];K.at[q]=at[q];}ch=true;}}}
+      if(ch&&i===yunMain)redraw();});
+    return more;
+  }
+  function yunCall(c,env,n){
+    const A=c.args;
+    if(n==='setUpCam'){if(!yunOn){yunOn=true;YUN.length=0;YUN.push({name:'default',c:camClone(CAM3)});yunMain=0;io.sys&&io.sys('YunMint: 3D 카메라 기능 활성화 (cam.default)');}return;}
+    if(!yunOn)throw rt(`카메라 기능이 꺼져 있습니다 — 먼저 ${c.lib}.setUpCam(); 을 실행하십시오`,c);
+    const nm=String(ev(A[0],env));
+    if(!nm||/[<>.]/.test(nm))throw rt(`카메라 이름이 올바르지 않습니다 (비어 있거나 < > . 이 들어감): "${nm}"`,A[0]);
+    const i=YUN.findIndex(y=>y.name===nm);
+    if(n==='setCam'){if(i>=0)throw rt(`카메라 '${nm}' 이(가) 이미 있습니다`,A[0]);const k=camClone(CAM3);k.zoom=1;YUN.push({name:nm,c:k});return;}
+    if(i<0)throw rt(`카메라 '${nm}' 이(가) 없습니다 (${c.lib}.setCam("${nm}"); 으로 먼저 만드십시오)`,A[0]);
+    const y=YUN[i],K=ycam(i),rd=()=>{if(i===yunMain)redraw();};
+    if(n==='setMainCamas'){
+      if(i!==yunMain){const g=CAM3;YUN[yunMain].c=CAM3;const nc=y.c;nc.light=g.light.slice();nc.amb=g.amb;nc.drag=g.drag;CAM3=nc;yunMain=i;redraw();}   // 빛 · 끌기는 카메라와 따로
+      return;
+    }
+    if(n==='setZoom'){const z=+ev(A[1],env);if(!(z>0))throw rt(`배율은 0 보다 커야 합니다 (받은 값: ${fmtAny(z)})`,A[1]);K.zoom=z;rd();return;}
+    const msOf=what=>{const ms=c.forExpr?+ev(c.forExpr,env):0;if(!(ms>=0))throw rt(`${what} 시간은 0 이상이어야 합니다 (받은 값: ${fmtAny(ms)})`,c.forExpr);return ms;};
+    if(n==='moveCamto'){const to=mat3(ev(A[1],env),A[1]),ms=msOf('이동');y.follow=null;
+      if(!ms){y.mv=null;yunMoveTo(K,to);camFromEyeK(K);rd();return;}
+      y.mv={f:K.eye.slice(),t:to,s:performance.now(),ms};ojeKick();return;}
+    if(n==='rotateCam'){const d=mat3(ev(A[1],env),A[1]),ms=msOf('돌리는');const a=y.rv?y.rv.t.slice():lookAngles(K),to=[Math.max(-89.9,Math.min(89.9,a[0]+d[0])),a[1]+d[1],a[2]+d[2]];   // 도는 중이면 그 목표에서 더
+      if(!ms){y.rv=null;lookSet(K,to);rd();return;}
+      y.rv={f:lookAngles(K),t:to,s:performance.now(),ms};ojeKick();return;}
+    if(n==='follow'){const g=objOf(String(ev(A[1],env)),A[1]);if(g.kind!=='m3d'&&g.kind!=='f3d')throw rt(`YunMint 카메라는 3D 모델만 따라갑니다 ('${g.id}' 은(는) UI)`,A[1]);y.follow=g.id;ojeKick();return;}
+    if(n==='followOut'){y.follow=null;return;}
+    if(n==='lookAt'){const v=ev(A[1],env);let t;
+      if(typeof v==='string'){let g=objOf(v,A[1]);if(g.kind==='f3d')g=objOf(g.m3.owner,A[1]);if(g.kind!=='m3d')throw rt(`'${g.id}' 은(는) 3D 모델이 아닙니다`,A[1]);t=[g.pos.d[0],g.pos.d[1],g.m3.z];}
+      else if(v&&v.r===1&&v.c===3)t=v.d.slice();
+      else throw rt(`lookAt 에는 모델 id (문자열) 나 [x, y, z] 를 넣습니다 (받은 값: ${fmtAny(v)})`,A[1]);
+      y.follow=null;y.rv=null;K.at=t;camFromEyeK(K);rd();return;}
+    if(n==='setFov'){const f=+ev(A[1],env);if(!(f>=5&&f<=170))throw rt('시야각은 5 ~ 170 도입니다',A[1]);K.fov=f;rd();return;}
+    if(n==='orbit'){const yw=+ev(A[1],env),p=+ev(A[2],env),d=+ev(A[3],env);if(!(d>0))throw rt('거리는 0 보다 커야 합니다',A[3]);
+      y.mv=y.rv=null;K.yaw=yw;K.pitch=Math.max(-89,Math.min(89,p));K.dist=d;K.orbit=true;camOrbitK(K);rd();return;}
+  }
+  const ojeKick=()=>{if(!ojeRq&&!ojeStop)ojeRq=raf0(ojeStep);};
+  const OJE_NO={};
+  function ojeCall(c,env,n){
+    const A=c.args;
+    if(n==='setCube'||n==='setSphere'||n==='setPlane'||n==='setMesh'||n==='setModel'){
+      if(!objOn)throw rt(NOOBJ,c);
+      const pos=mat3(ev(A[0],env),A[0]),size=mat3(ev(A[1],env),A[1]),id=idArg(c,2,env);
+      if(n==='setModel'){
+        const nm=String(ev(A[3],env)),path=imgAlias.get(nm)||nm.replace(/^(\.\/)+/,'');
+        if(!OBJ_RE.test(path))throw rt(`'${nm}' 은(는) 3D 모델 (.obj) 이 아닙니다 — mag.importFile("모델.obj") save as ("${nm}"); 로 이름을 붙이거나 .obj 경로를 씁니다`,A[3]);
+        const md=m3Obj(path,A[3]),no=modelPut(id,md,pos,size,'#ffffff',c);
+        md.p.forEach((pt,k)=>{if(!pt.tex)return;const f=objects.get(no.m3.fids[k]);if(!f||f.texture)return;
+          if(!(pt.tex in prog.files)){io.sys&&io.sys(`⚠ 모델 '${path}' 의 텍스쳐 '${pt.tex}' 이(가) 프로젝트에 없습니다`);return;}
+          const e=imgOf(pt.tex,c);f.texture={ref:e,path:pt.tex,x1:0,y1:0,x2:-1,y2:-1,full:true};});
+        return;
+      }
+      if(n==='setMesh'){const md=m3Mesh(ev(A[3],env),ev(A[4],env),c);modelPut(id,md,pos,size,parseColor(ev(A[5],env),A[5]),c);return;}
+      const color=parseColor(ev(A[3],env),A[3]);
+      if(n==='setPlane')size[1]=1;
+      modelPut(id,n==='setCube'?m3Cube():n==='setSphere'?m3Sphere(16):m3Plane(),pos,size,color,c);return;
+    }
+    if(n==='setPanel'){   // 두 점이 마주 보는 꼭짓점인 직사각형 · 앞 (id_1) = 1점이 왼아래 · 2점이 오른위로 보이는 쪽 (gfx.c 와 같음)
+      if(!objOn)throw rt(NOOBJ,c);
+      const P=[0,1].map(i=>{const m=ev(A[i],env);if(!m||m.r!==1||(m.c!==2&&m.c!==3))throw rt(`setPanel 의 ${i+1}번째 값은 꼭짓점 [x, y, z] (또는 [x, y]) 입니다 (받은 값: ${fmtAny(m)})`,A[i]);return [m.d[0],m.d[1],m.c===3?m.d[2]:null];});
+      if((P[0][2]===null)!==(P[1][2]===null))throw rt('setPanel 의 두 꼭짓점은 같은 꼴 ([x, y, z] 둘 또는 [x, y] 둘) 이어야 합니다',A[1]);
+      const id=idArg(c,2,env),color=parseColor(ev(A[3],env),A[3]),d2=P[0][2]===null;
+      if(d2){const old=objects.get(id);P[0][2]=P[1][2]=old&&old.kind==='m3d'?old.m3.z:0;}
+      const [a,b]=P,dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],pos=[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2];let r,u,size;
+      if(Math.abs(dy)>1e-12){const w=Math.hypot(dx,dz);if(!(w>1e-12))throw rt('패널의 가로가 0 입니다 (두 꼭짓점의 x · z 가 같음 — 선 판은 x 나 z 가 달라야 합니다)',c);r=[dx/w,0,dz/w];u=[0,dy>0?1:-1,0];size=[w,Math.abs(dy),1];}
+      else{if(!(Math.abs(dx)>1e-12)||!(Math.abs(dz)>1e-12))throw rt(d2?'패널의 가로 · 세로가 0 입니다 (꼭짓점이 한 줄 위에 있음)':'패널의 가로 · 세로가 0 입니다 (두 꼭짓점의 y 가 같으면 x 와 z 가 모두 달라야 합니다)',c);r=[dx>0?1:-1,0,0];u=[0,0,dz>0?1:-1];size=[Math.abs(dx),Math.abs(dz),1];}
+      const nn=cross3(r,u),R=new Array(9),rot=[0,0,0];for(let q=0;q<3;q++){R[q*3]=r[q];R[q*3+1]=u[q];R[q*3+2]=nn[q];}
+      rotEul(R,rot);for(let q=0;q<3;q++)if(Math.abs(rot[q])<1e-9)rot[q]=0;
+      modelPut(id,m3Panel(null),pos,size,color,c);
+      const o=objects.get(id);if(o&&o.kind==='m3d'){o.m3.rot=rot;t3.delete(id+'|1');redraw();}
+      return;
+    }
+    if(n==='setPolyPanel'){   // 꼭짓점 3 · 4 개 (dis.setObjPlg 처럼) · Z 는 0 (같은 id 를 다시 만들면 지금 Z 그대로)
+      if(!objOn)throw rt(NOOBJ,c);
+      const nv=A.length-2,vs=[];
+      for(let i=0;i<nv;i++){const m=ev(A[i],env);vs.push([m.d[0],m.d[1]]);}
+      const id=idArg(c,nv,env),color=parseColor(ev(A[nv+1],env),A[nv+1]);
+      const xs=vs.map(p=>p[0]),ys=vs.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),w=x1-x0,h=y1-y0;
+      if(!(w>0)||!(h>0))throw rt('패널의 가로 · 세로가 0 입니다 (꼭짓점이 한 줄 위에 있음)',c);
+      const old=objects.get(id),pos=[(x0+x1)/2,(y0+y1)/2,old&&old.kind==='m3d'?old.m3.z:0];
+      modelPut(id,m3Panel(vs.map(p=>[(p[0]-pos[0])/w,(p[1]-pos[1])/h])),pos,[w,h,1],color,c);return;
+    }
+    if(n==='moveEase'){   // 3D 모델 (면이면 그 모델) = [x, y, z] · 기다리지 않음 (moveModel 처럼) · UI (2D) 는 [x, y] 만 쓰고 DisPlayer 처럼 기다림
+      let o=objOf(idArg(c,0,env),c);if(o.kind==='f3d')o=objOf(o.m3.owner,c);
+      const p=mat3(ev(A[1],env),A[1]),ez=easeN(c,env),ms=easeMs(c,env);
+      if(o.kind!=='m3d'){const to={r:1,c:2,d:[p[0],p[1]]};if(ms===0){if(!pathBlocked(o,to.d))setMat(o,'pos',to);return;}return moveAnim(o,to,ms,false,EASE_N[ez]);}
+      const t=t3Add(o,0,p,ms);if(t)t.ease=EASE_N[ez];return;
+    }
+    if(n==='setCamera'){CAM3.eye=mat3(ev(A[0],env),A[0]);CAM3.at=mat3(ev(A[1],env),A[1]);camFromEye();CAM3.orbit=false;redraw();return;}
+    if(n==='setFov'){const f=+ev(A[0],env);if(!(f>=5&&f<=170))throw rt('시야각은 5 ~ 170 도입니다',A[0]);CAM3.fov=f;redraw();return;}
+    if(n==='orbitCamera'){CAM3.yaw=+ev(A[0],env);CAM3.pitch=Math.max(-89,Math.min(89,+ev(A[1],env)));const d=+ev(A[2],env);if(!(d>0))throw rt('거리는 0 보다 커야 합니다',A[2]);CAM3.dist=d;CAM3.orbit=true;camOrbit();redraw();return;}
+    if(n==='orbitDrag'){CAM3.drag=!!(+ev(A[0],env));if(CAM3.drag&&!CAM3.orbit){camFromEye();CAM3.orbit=true;}ojeKick();return;}
+    if(n==='setLight'&&A.length===3){   // (0.9.3) oje.setLight("id", 세기, 색) = 그 오브젝트 (모델 · 면) 자체의 발광 · 0 = 끔
+      const o=objOf(idArg(c,0,env),c);if(!o.m3||(o.kind!=='m3d'&&o.kind!=='f3d'))throw rt(`'${o.id}' 은(는) 3D 오브젝트가 아닙니다 (setLight 의 발광은 3D 모델 · 면만)`,c);
+      const k=+ev(A[1],env);if(!(k>=0))throw rt('발광 세기는 0 이상입니다 (0 = 끔)',A[1]);
+      o.m3.glow=k;o.m3.glowC=hexRgb(parseColor(ev(A[2],env),A[2])).map(v=>v/255);redraw();return;
+    }
+    if(n==='setObjLight'){   // (0.9.3) 그 오브젝트가 광원 (점광 · 4 단위에서 절반 · 0 = 끔) — 면이면 그 모델
+      let o=objOf(idArg(c,0,env),c);if(o.kind==='f3d'&&o.m3)o=objOf(o.m3.owner,c);
+      if(o.kind!=='m3d'||!o.m3)throw rt(`'${o.id}' 은(는) 3D 오브젝트가 아닙니다 (광원은 3D 모델 · setPoint 마커만)`,c);
+      const k=+ev(A[1],env);if(!(k>=0))throw rt('빛의 세기는 0 이상입니다 (0 = 끔)',A[1]);
+      o.m3.lightK=k;o.m3.lightC=hexRgb(parseColor(ev(A[2],env),A[2])).map(v=>v/255);redraw();return;
+    }
+    if(n==='setPoint'){   // (0.9.3) 보이지 않는 점 마커 (다시 쓰면 옮김)
+      const id=idArg(c,0,env),p=mat3(ev(A[1],env),A[1]);
+      if(!id)throw rt('오브젝트 id 가 비어 있습니다',c);if(/[<>]/.test(id))throw rt('id 에 < > 는 쓸 수 없습니다 (태그는 oje.tagObj 로)',c);
+      let o=objects.get(id);if(o&&!(o.kind==='m3d'&&o.m3&&o.m3.point))throw rt(`'${id}' 은(는) 이미 포인트가 아닌 오브젝트입니다`,c);
+      if(!o){camName(id,c);o={id,kind:'m3d',pos:{r:1,c:2,d:[p[0],p[1]]},scale:{r:1,c:2,d:[1,1]},color:'#000000',vel:{r:1,c:2,d:[0,0]},m3:{model:null,point:1,z:p[2],sz:1,rot:[0,0,0],fids:[]}};objects.set(id,o);born(o,c);}
+      else{o.pos.d[0]=p[0];o.pos.d[1]=p[1];o.m3.z=p[2];}
+      redraw();return;
+    }
+    if(n==='setLight'){const d=mat3(ev(A[0],env),A[0]),L=Math.hypot(...d);if(L<1e-9)throw rt('빛의 방향이 [0, 0, 0] 입니다',A[0]);CAM3.light=d.map(v=>v/L);ev(A[1],env);redraw();return;}
+    if(n==='setRenderMode'){const m=String(ev(A[0],env)),k=m==='all'?0:m==='range'?1:(m==='watchable'||m==='wathable')?2:-1;if(k<0)throw rt(`그리기 모드는 "all" · "range" · "watchable" 입니다 (받은 값: "${m}")`,A[0]);if(k!==OJE_R.mode){OJE_R.mode=k;redraw();}return;}
+    if(n==='setRenderDistance'){const d=+ev(A[0],env);if(!(d>=0))throw rt('그리기 거리는 0 이상입니다 (0 = 끝 없음)',A[0]);if(d!==OJE_R.dist){OJE_R.dist=d;redraw();}return;}
+    if(n==='setAmbient'){const a=+ev(A[0],env);if(!(a>=0&&a<=1))throw rt('주변광은 0 ~ 1 입니다',A[0]);CAM3.amb=a;redraw();return;}
+    if(n==='setModelPos'){const o=modelOf(c,env);t3Add(o,0,mat3(ev(A[1],env),A[1]),0);return;}
+    if(n==='moveModel'){const o=modelOf(c,env),p=mat3(ev(A[1],env),A[1]),ms=+ev(A[2],env);if(ms<0)throw rt('시간은 0 이상입니다',A[2]);t3Add(o,0,p,ms);return;}
+    if(n==='setRotation'){const o=modelOf(c,env);t3Add(o,1,mat3(ev(A[1],env),A[1]),0);return;}
+    if(n==='rotateObj'&&A.length===4){   // oje.rotateObj("id", "축", 각도, 종류) for ms; — 그 축으로 각도만큼 더 · 이징 · 기다리지 않음
+      let o=objOf(idArg(c,0,env),c);if(o.kind==='f3d')o=objOf(o.m3.owner,c);
+      if(o.kind!=='m3d')throw rt(`축 · 이징으로 돌리기는 3D 모델 (면이면 그 모델) 에만 씁니다 — UI 오브젝트는 ${c.lib}.rotateObj("id", 각도, ms);`,c);
+      const ax=String(ev(A[1],env)).toLowerCase(),k='xyz'.indexOf(ax);if(ax.length!==1||k<0)throw rt('rotateObj 의 축은 "x" · "y" · "z" 입니다',A[1]);
+      const ang=+ev(A[2],env),e=+ev(A[3],env);if(!(e>=0&&e<=6&&e===Math.trunc(e)))throw rt(`rotateObj 의 이징 종류는 0 ~ 6 입니다 (0 = 이징 없음 · 받은 값: ${fmtAny(e)})`,A[3]);
+      const ms=easeMs(c,env),t=t3.get(o.id+'|1'),base=(t?t.to:o.m3.rot).slice();base[k]+=ang;const nt=t3Add(o,1,base,ms);if(nt)nt.ease=EASE_N[e];return;
+    }
+    if(n==='rotateModel'||n==='rotateObj'){
+      let o;
+      if(n==='rotateObj'){o=objOf(idArg(c,0,env),c);if(o.kind==='f3d')o=objOf(o.m3.owner,c);if(o.kind!=='m3d')return OJE_NO;}   // 3D 모델 (면이면 그 모델) = [x, y, z] · UI (2D) 는 DisPlayer 와 같이 각도
+      else o=modelOf(c,env);
+      const r=mat3(ev(A[1],env),A[1]),ms=+ev(A[2],env);if(ms<0)throw rt('시간은 0 이상입니다',A[2]);const t=t3.get(o.id+'|1'),base=t?t.to:o.m3.rot;t3Add(o,1,base.map((v,i)=>v+r[i]),ms);return;
+    }
+    if(n==='setModelScale'){const o=modelOf(c,env),sc=mat3(ev(A[1],env),A[1]);o.scale.d[0]=sc[0];o.scale.d[1]=sc[1];o.m3.sz=sc[2];redraw();return;}
+    return OJE_NO;
+  }
   function imgLoad(e,path,n){   // 읽기 (처음 쓰일 때 · 램 한도로 비운 뒤 다시 쓰일 때)
     e.ld=true;
     io.dis.loadImage(prog.files[path]).then(t=>{
@@ -2391,6 +3036,8 @@ async function execProgram(prog,io,ctl){
     }
   }
   const easeOf=(c,env)=>{if(!c.easeExpr)return null;const v=String(ev(c.easeExpr,env)),f=EASES[v.toLowerCase()];if(!f)throw rt(EASE_BAD(v),c.easeExpr);return f;};
+  const easeN=(c,env)=>{const e=+ev(c.args[2],env);if(!(e>=0&&e<=6&&e===Math.trunc(e)))throw rt(`moveEase 의 이징 종류는 0 ~ 6 입니다 (0 = 이징 없음 · 받은 값: ${fmtAny(e)})`,c.args[2]);return e;};
+  const easeMs=(c,env)=>{const ms=c.forExpr?+ev(c.forExpr,env):1000;if(!(ms>=0))throw rt(`이동 시간은 0 이상이어야 합니다 (받은 값: ${fmtAny(ms)})`,c.forExpr);return ms;};
   const tweenMs=(c,env)=>{if(!c.forExpr)return 0;const ms=ev(c.forExpr,env);if(ms<0)throw rt(`바뀌는 시간은 0 이상이어야 합니다 (받은 값: ${ms})`,c.forExpr);return ms;};
   // 부모-자식: 부모가 움직인 만큼 자식(과 그 자식)도 같이 움직임. 자식은 따로도 움직일 수 있음
   const kids=new Map();   // 부모 id → 자식 id Set
@@ -2439,10 +3086,80 @@ async function execProgram(prog,io,ctl){
   const pushable=o=>!o.anchored&&!anims.has(o.id)&&!(o.kind==='none'&&o.vel.d[0]===0&&o.vel.d[1]===0&&!o.col.grav);
   function animBlock(o){const a=anims.get(o.id);if(!a)return;anims.delete(o.id);a.res();if(a.first){const f=a.first;a.first=null;f();}}   // moveObj 이동을 부딪힌 자리에서 끝냄
   // 콜라이더(AABB) 충돌 — x 로 정렬해 겹칠 수 있는 짝만 검사 (오브젝트가 많아도 빠름)
+  // 질량 = 밀도 × 넓이 ÷ 10000 (100 × 100 · 밀도 1 = 1) · setMass 가 이김 · 움직이지 않는 것 = 질량 무한 (0) — C 엔진의 colInvM 과 같음
+  const colInvM=(o,d)=>{if(!d)return 0;const m=o.cMassSet?o.cMass:(o.cDens>0?o.cDens:1)*Math.abs(o.col.size[0]*o.col.size[1])/10000;return m>1e-12?1/m:1e12;};
+  const colInvI=(o,im)=>{   // 관성 모멘트의 역수 · 회전 물리가 꺼져 있으면 0
+    if(!o.cRot||im<=0||im>=1e12)return 0;
+    const m=1/im,w=o.col.size[0],h=o.col.size[1],cc=o.cCom||[0,0],I=m*(w*w+h*h)/12+m*(cc[0]*cc[0]+cc[1]*cc[1]);
+    return I>1e-12?1/I:0;
+  };
+  function colCom(o){const r=(o.angle||0)*D2R,c=Math.cos(r),s=Math.sin(r),cc=o.cCom||[0,0],lx=o.col.off[0]+cc[0],ly=o.col.off[1]+cc[1];return [o.pos.d[0]+lx*c-ly*s,o.pos.d[1]+lx*s+ly*c];}
+  function clipSeg(v,tx,ty,off){
+    const d0=tx*v[0][0]+ty*v[0][1]-off,d1=tx*v[1][0]+ty*v[1][1]-off;
+    if(d0>0&&d1>0)return false;
+    if(d0>0||d1>0){const k=d0/(d0-d1),p=[v[0][0]+(v[1][0]-v[0][0])*k,v[0][1]+(v[1][1]-v[0][1])*k];if(d0>0)v[0]=p;else v[1]=p;}
+    return true;
+  }
+  // 상자 · 상자 접점 (Box2D-lite 방식 · 최대 2) — C 엔진의 obbContacts 와 같음
+  function obbContacts(A,B,nx,ny,q,pts,dep){
+    const R=q<2?A:B,I=q<2?B:A,fx=q<2?-nx:nx,fy=q<2?-ny:ny;
+    const ux=R.c,uy=R.s,vx=-R.s,vy=R.c;let hf,ht,tx,ty;
+    if(Math.abs(fx*ux+fy*uy)>Math.abs(fx*vx+fy*vy)){hf=R.hx;ht=R.hy;tx=vx;ty=vy;}else{hf=R.hy;ht=R.hx;tx=ux;ty=uy;}
+    const front=fx*R.x+fy*R.y+hf,tc=tx*R.x+ty*R.y;
+    const iux=I.c,iuy=I.s,ivx=-I.s,ivy=I.c,a1=fx*iux+fy*iuy,a2=fx*ivx+fy*ivy;let e;
+    if(Math.abs(a1)>Math.abs(a2)){const sg=a1>0?-1:1,cx=I.x+sg*iux*I.hx,cy=I.y+sg*iuy*I.hx;e=[[cx+ivx*I.hy,cy+ivy*I.hy],[cx-ivx*I.hy,cy-ivy*I.hy]];}
+    else{const sg=a2>0?-1:1,cx=I.x+sg*ivx*I.hy,cy=I.y+sg*ivy*I.hy;e=[[cx+iux*I.hx,cy+iuy*I.hx],[cx-iux*I.hx,cy-iuy*I.hx]];}
+    if(!clipSeg(e,tx,ty,tc+ht)||!clipSeg(e,-tx,-ty,-(tc-ht)))return 0;
+    let n=0;for(let k=0;k<2;k++){const sp=fx*e[k][0]+fy*e[k][1]-front;if(sp<0){pts[n]=[e[k][0],e[k][1]];dep[n]=-sp;n++;}}
+    return n;
+  }
+  // 접점마다 충격량 (누적 jn ≥ 0 · 쿨롱 마찰 |jt| ≤ μ·jn) — C 엔진의 colSolve
+  function colSolve(C){
+    const va=C.ia?C.a.vel.d:C.za,vb=C.ib?C.b.vel.d:C.zb;
+    let wA=C.Ia?C.a.angVel||0:0,wB=C.Ib?C.b.angVel||0:0;const nx=C.n[0],ny=C.n[1],tx=-ny,ty=nx;
+    for(let k=0;k<C.np;k++){
+      const r=C.r[k],vx=va[0]-wA*r[1]-(vb[0]-wB*r[3]),vy=va[1]+wA*r[0]-(vb[1]+wB*r[2]);
+      const vn=vx*nx+vy*ny,nj=Math.max(C.jn[k]+(C.bias[k]-vn)/C.kn[k],0),dj=nj-C.jn[k];C.jn[k]=nj;
+      let Jx=dj*nx,Jy=dj*ny;
+      if(C.mu>0){const vt=vx*tx+vy*ty,lim=C.mu*C.jn[k],nt=Math.max(-lim,Math.min(lim,C.jt[k]-vt/C.kt[k])),dt=nt-C.jt[k];C.jt[k]=nt;Jx+=dt*tx;Jy+=dt*ty;}
+      va[0]+=Jx*C.ia;va[1]+=Jy*C.ia;vb[0]-=Jx*C.ib;vb[1]-=Jy*C.ib;
+      wA+=C.Ia*(r[0]*Jy-r[1]*Jx);wB-=C.Ib*(r[2]*Jy-r[3]*Jx);
+    }
+    if(C.Ia)C.a.angVel=wA;if(C.Ib)C.b.angVel=wB;
+  }
+  let colH=0;
+  function colPrep(a,b,da,db,nx,ny,pen,oa,ob,q,h){
+    const ia=colInvM(a,da),ib=colInvM(b,db),s=ia+ib;if(s<=0)return null;
+    const Ia=colInvI(a,ia),Ib=colInvI(b,ib),rot=!!(Ia||Ib),pts=[],dep=[pen,pen];let np=0;
+    if(oa)np=obbContacts(oa,ob,nx,ny,q,pts,dep);
+    let ca=colCom(a),cb=colCom(b);
+    if(!np){np=1;pts[0]=[(ca[0]+cb[0])/2,(ca[1]+cb[1])/2];dep[0]=pen;}
+    const cpen=rot?0:pen,wa=ia/s,wb=ib/s;   // 회전하는 쌍: 위치를 직접 옮기지 않음 (Baumgarte)
+    if(wa)movePos(a,a.pos.d[0]+nx*cpen*wa,a.pos.d[1]+ny*cpen*wa);
+    if(wb)movePos(b,b.pos.d[0]-nx*cpen*wb,b.pos.d[1]-ny*cpen*wb);
+    if(wa)animBlock(a);if(wb)animBlock(b);   // 움직이던 중 부딪히면 그 자리에서 이동 끝 (통과하지 않음)
+    if(wa||wb)for(let k=0;k<np;k++){pts[k][0]+=nx*cpen*(wa-wb)/2;pts[k][1]+=ny*cpen*(wa-wb)/2;}
+    ca=colCom(a);cb=colCom(b);
+    const C={a,b,np,n:[nx,ny],ia,ib,s,Ia,Ib,r:[],kn:[],kt:[],bias:[],jn:[0,0],jt:[0,0],za:[0,0],zb:[0,0]};
+    const fa=a.cFricSet?a.cFric:0,fb=b.cFricSet?b.cFric:0,e=Math.max(a.col.e,b.col.e),tx=-ny,ty=nx;
+    C.mu=Math.sqrt(fa*fb);
+    const va=ia?a.vel.d:C.za,vb=ib?b.vel.d:C.zb,wA=Ia?a.angVel||0:0,wB=Ib?b.angVel||0:0;
+    for(let k=0;k<np;k++){
+      const r=[pts[k][0]-ca[0],pts[k][1]-ca[1],pts[k][0]-cb[0],pts[k][1]-cb[1]];C.r[k]=r;
+      const ran=r[0]*ny-r[1]*nx,rbn=r[2]*ny-r[3]*nx,rat=r[0]*ty-r[1]*tx,rbt=r[2]*ty-r[3]*tx;
+      C.kn[k]=s+Ia*ran*ran+Ib*rbn*rbn;C.kt[k]=s+Ia*rat*rat+Ib*rbt*rbt;
+      const vx=va[0]-wA*r[1]-(vb[0]-wB*r[3]),vy=va[1]+wA*r[0]-(vb[1]+wB*r[2]),vn=vx*nx+vy*ny;
+      let nv=vn<0?-vn*e:0;if((!ia||!ib||rot)&&nv<40)nv=0;   // 느리게 닿으면 (놓여 있음) 튀지 않음
+      if(rot&&h>0)nv=Math.max(nv,0.2/h*Math.max(0,dep[k]-0.5));
+      C.bias[k]=nv;
+    }
+    return C;
+  }
+  // 콜라이더 충돌 — x 로 정렬해 겹칠 수 있는 짝만 검사 · 회전하는 쌍은 접점을 모아 12 번 번갈아 풂 (C 엔진의 collide 와 같음)
   let colBuf=[];
   function collide(cs){
     const n=cs.length;if(n<2)return;
-    const L=colBuf;L.length=n;
+    const L=colBuf;L.length=n;const CCS=[];
     for(let i=0;i<n;i++){
       const o=cs[i];let cx,ex;
       if(o.angle){const B=obb(o,o.col);cx=B.x;ex=B.hx*Math.abs(B.c)+B.hy*Math.abs(B.s);}   // 돌아간 콜라이더: 그 상자를 감싸는 x 범위
@@ -2458,11 +3175,12 @@ async function execProgram(prog,io,ctl){
         const b=B.o;
         if((a.parent||b.parent)&&(isAncestor(a.id,b.id)||isAncestor(b.id,a.id)))continue;
         const lk=links.get(a.id);if(lk&&lk.has(b.id))continue;   // setLink 로 묶인 것끼리는 부딪히지 않음
-        const da=A.d,db=B.d;
-        let nx,ny,pen;
-        if(a.angle||b.angle){   // 돌아간 콜라이더: 분리축
-          const h=satHit(obb(a,a.col),obb(b,b.col),false);if(!h)continue;
-          nx=h[0];ny=h[1];pen=h[2];
+        const da=A.d,db=B.d,rot=(da&&a.cRot)||(db&&b.cRot);
+        let nx,ny,pen,q=0,oa=null,ob=null;
+        if(a.angle||b.angle||rot){   // 돌아간 콜라이더: 분리축
+          oa=obb(a,a.col);ob=obb(b,b.col);
+          const h=satHit(oa,ob,false);if(!h)continue;
+          nx=h[0];ny=h[1];pen=h[2];q=h[3];
         }else{
           const ax=a.pos.d[0]+a.col.off[0],ay=a.pos.d[1]+a.col.off[1],bx=b.pos.d[0]+b.col.off[0],by=b.pos.d[1]+b.col.off[1];
           const dx=ax-bx,dy=ay-by;
@@ -2473,25 +3191,11 @@ async function execProgram(prog,io,ctl){
           nx=px<py?(dx<0?-1:1):0;ny=px<py?0:(dy<0?-1:1);pen=px<py?px:py;   // b → a 방향
         }
         a.colN=b.colN=physN;a.colWith=b.id;b.colWith=a.id;   // isCollided · collidedObj
-        const e=Math.max(a.col.e,b.col.e);
-        const wa=da&&db?0.5:da?1:0,wb=da&&db?0.5:db?1:0;
-        if(wa)movePos(a,a.pos.d[0]+nx*pen*wa,a.pos.d[1]+ny*pen*wa);
-        if(wb)movePos(b,b.pos.d[0]-nx*pen*wb,b.pos.d[1]-ny*pen*wb);
-        if(wa)animBlock(a);if(wb)animBlock(b);   // 움직이던 중 부딪히면 그 자리에서 이동 끝 (통과하지 않음)
-        const va=a.vel.d,vb=b.vel.d;
-        const rv=(va[0]-(db?vb[0]:0))*nx+(va[1]-(db?vb[1]:0))*ny;   // 다가오는 속도 (음수면 부딪힘)
-        if(da&&!db){
-          const vn=va[0]*nx+va[1]*ny;
-          if(vn<0){let nv=-vn*e;if(nv<40)nv=0;va[0]+=(nv-vn)*nx;va[1]+=(nv-vn)*ny;}
-        }else if(!da&&db){
-          const vn=-(vb[0]*nx+vb[1]*ny);
-          if(vn<0){let nv=-vn*e;if(nv<40)nv=0;vb[0]-=(nv-vn)*nx;vb[1]-=(nv-vn)*ny;}
-        }else if(rv<0){
-          const jj=-(1+e)*rv/2;
-          va[0]+=jj*nx;va[1]+=jj*ny;vb[0]-=jj*nx;vb[1]-=jj*ny;
-        }
+        const C=colPrep(a,b,da,db,nx,ny,pen,rot?oa:null,ob,q,colH);
+        if(C){if(rot)CCS.push(C);else colSolve(C);}   // 회전 없음: 한 번 (예전 결과 그대로)
       }
     }
+    for(let it=0;it<12&&CCS.length;it++)for(const C of CCS)colSolve(C);
   }
   // 트리거: 충돌은 없고, 다른 오브젝트가 경계나 안쪽에 닿으면 IsTrigged = 1, TriggedId = 닿은 오브젝트 id
   //   hold false: 닿아 있는 동안만 1 · hold true: 한 번 닿으면 obj.id.IsTrigged = 0; 으로 풀 때까지 1
@@ -2528,7 +3232,7 @@ async function execProgram(prog,io,ctl){
     }
   }
   function trigOf(o,n){if(!o.trig)throw rt(`'${o.id}' 은(는) 트리거가 아닙니다 (col.setTrigger 로 만든 오브젝트만)`,n);checkTriggers();return o;}
-  const isActive=o=>!o.anchored&&(o.vel.d[0]!==0||o.vel.d[1]!==0||(o.col&&o.col.grav));
+  const isActive=o=>!o.anchored&&(o.vel.d[0]!==0||o.vel.d[1]!==0||(o.col&&o.col.grav)||(o.cRot&&o.angVel));
   function physTick(dt,kill){
     if(kill||halted||ctl.stop){
       sndStopAll();
@@ -2551,9 +3255,9 @@ async function execProgram(prog,io,ctl){
     // 이번 프레임의 콜라이더 목록 · 나눌 횟수: 가장 빠른 물체가 한 번에 가장 작은 콜라이더 반 크기 이상 가지 않게 (빠른 물체가 뚫지 않음)
     const cs=[];let minH=Infinity,maxV=0;
     if(colOn)for(const o of objects.values())if(o.col&&live(o)&&!o.ui){cs.push(o);minH=Math.min(minH,Math.abs(o.col.size[0])/2||Infinity,Math.abs(o.col.size[1])/2||Infinity);}
-    for(const o of objects.values())if(!o.anchored&&(o.vel.d[0]!==0||o.vel.d[1]!==0||(o.col&&o.col.grav))){
+    for(const o of objects.values())if(isActive(o)){
       const g=o.col&&o.col.grav?Math.abs(GRAVITY*gravScale)*dt:0;
-      maxV=Math.max(maxV,Math.abs(o.vel.d[0])+Math.abs(o.vel.d[1])+g);
+      maxV=Math.max(maxV,Math.abs(o.vel.d[0])+Math.abs(o.vel.d[1])+g+(o.cRot&&o.col?Math.abs(o.angVel||0)*Math.hypot(o.col.size[0],o.col.size[1])/2:0));
     }
     const steps=cs.length&&minH<Infinity?Math.min(16,Math.max(1,Math.ceil(maxV*dt/Math.max(1,minH)))):1,h=dt/steps;
     for(let st=0;st<steps;st++){
@@ -2563,10 +3267,14 @@ async function execProgram(prog,io,ctl){
         active=true;
         const v=o.vel.d;
         if(o.col&&o.col.grav)v[1]-=GRAVITY*gravScale*h;
-        if(v[0]===0&&v[1]===0)continue;
-        movePos(o,o.pos.d[0]+v[0]*h,o.pos.d[1]+v[1]*h);moved=true;
+        if(v[0]!==0||v[1]!==0){movePos(o,o.pos.d[0]+v[0]*h,o.pos.d[1]+v[1]*h);moved=true;}
+        if(o.cRot&&o.angVel&&o.col){   // 무게 중심을 축으로 돌림
+          const c0=colCom(o),da=o.angVel*h,cc=Math.cos(da),ss=Math.sin(da),dx=o.pos.d[0]-c0[0],dy=o.pos.d[1]-c0[1];
+          o.angle=(o.angle||0)+da/D2R;if(o.angle>360||o.angle<-360)o.angle%=360;
+          movePos(o,c0[0]+dx*cc-dy*ss,c0[1]+dx*ss+dy*cc);moved=true;
+        }
       }
-      if(cs.length>1&&(moved||st===0))collide(cs);
+      if(cs.length>1&&(moved||st===0)){colH=h;collide(cs);}
       any=any||moved;
     }
     if(camOn&&camFollow()){any=true;active=true;}   // 오브젝트를 따라가는 카메라
@@ -2616,7 +3324,7 @@ async function execProgram(prog,io,ctl){
   }
   function keepRel(old,o){   // 같은 id 로 다시 만들 때: 부모 · 콜라이더 · 묶음 유지, 자식은 같이 이동
     if(old){
-      o.parent=old.parent;o.col=old.col;o.anchored=old.anchored;o.trig=old.trig;o.isTrig=old.isTrig;o.trigId=old.trigId;o.insts=old.insts;o.layer=old.layer;o.tags=old.tags;o.alpha=old.alpha;o.ov=old.ov;o.glow=old.glow;o.off=old.off;o.scenes=old.scenes;o.texture=old.texture;o.angle=old.angle;o.colN=old.colN;o.colWith=old.colWith;o.an=old.an;if(o.an)animObjs.add(o);o.ui=old.ui;o.nud=old.nud;o.btn=old.btn;o.btnSeen=old.btnSeen;o.relSeen=old.relSeen;o.bst=old.bst;   // 버튼도 그대로
+      o.parent=old.parent;o.col=old.col;o.anchored=old.anchored;o.trig=old.trig;o.isTrig=old.isTrig;o.trigId=old.trigId;o.insts=old.insts;o.layer=old.layer;o.tags=old.tags;o.alpha=old.alpha;o.ov=old.ov;o.glow=old.glow;o.off=old.off;o.scenes=old.scenes;o.texture=old.texture;o.texRot=old.texRot;o.angle=old.angle;o.colN=old.colN;o.colWith=old.colWith;o.an=old.an;if(o.an)animObjs.add(o);o.ui=old.ui;o.nud=old.nud;o.btn=old.btn;o.btnSeen=old.btnSeen;o.relSeen=old.relSeen;o.bst=old.bst;   // 버튼도 그대로
       shiftKids(o.id,o.pos.d[0]-old.pos.d[0],o.pos.d[1]-old.pos.d[1]);
     }
     if(o.col)physKick(o);
@@ -2624,6 +3332,20 @@ async function execProgram(prog,io,ctl){
   }
   const velNew=old=>old&&old.vel?old.vel:{r:1,c:2,d:[0,0]};   // 같은 id 로 다시 만들어도 속도는 유지
   let colOn=false;   // 콜라이더가 하나라도 있으면 충돌 검사
+  const PMATS=new Map();   // 머티리얼 (colliders · jook 같은 표): id → {f, d, e}
+  function matSet(c,env){
+    const id=String(ev(c.args[0],env));if(!id)throw rt('머티리얼 id 가 비어 있습니다',c.args[0]);
+    const f=+ev(c.args[1],env),d=+ev(c.args[2],env),e=+ev(c.args[3],env);
+    if(!(f>=0)||!Number.isFinite(f))throw rt('마찰계수는 0 이상입니다 (0 = 미끄러움)',c.args[1]);
+    if(!(d>0)||!Number.isFinite(d))throw rt('밀도는 0 보다 커야 합니다',c.args[2]);
+    if(!(e>=0&&e<=1))throw rt('반발계수는 0 ~ 1 입니다',c.args[3]);
+    PMATS.set(id,{f,d,e});
+  }
+  function matOf(c,env,k){
+    const id=String(ev(c.args[k],env)),m=PMATS.get(id);
+    if(!m)throw rt(`머티리얼 '${id}' 이(가) 없습니다 (setMaterial("${id}", 마찰, 밀도, 반발계수); 로 먼저 만드십시오)`,c.args[k]);
+    return m;
+  }
   let gravScale=1;   // col.setGravity(f): 1 = 980 px/초², 0 = 무중력, 음수 = 위쪽
   const physKick=o=>{if(isActive(o))physStart();};
   const sameMat=(a,b)=>a&&b&&a.r===b.r&&a.c===b.c&&a.d.every((v,i)=>v===b.d[i]);
@@ -2802,11 +3524,26 @@ async function execProgram(prog,io,ctl){
       }
       case 'objprop':{
         const o=objT(e,env);if(o.kind==='text')fitText(o);
+        if(o.kind==='m3d'||o.kind==='f3d'){   // jook 몸의 값
+          const M=o.kind==='f3d'?objects.get(o.m3.owner):o,m=M&&M.m3;
+          if(/^rot/.test(e.key))return m?m.rot[+e.key[3]]:0;
+          if(m&&m.btrig&&e.key==='istrig')return m.bisTrig?1:0;
+          if(m&&m.btrig&&e.key==='trigid')return m.btrigId||'';
+          if(o.kind==='m3d'){
+            if(e.key==='iscol')return m.body&&m.bcolN===boxN?1:0;
+            if(e.key==='colid')return m.body&&m.bcolN===boxN?m.bcolWith||'':'';
+            if(e.key==='vel')return {r:1,c:2,d:[m.bvel?m.bvel[0]:0,m.bvel?m.bvel[1]:0]};
+          }
+        }
         if(e.key==='istrig')return trigOf(o,e).isTrig;
         if(e.key==='trigid')return trigOf(o,e).trigId;
         if(e.key==='anifr')return o.an?o.an.k+1:-1;   // 지금 보이는 애니메이션 프레임 (1 부터) · 재생 중이 아니면 -1
         if(e.key==='iscol')return o.col&&o.colN===physN?1:0;   // 콜라이더가 없으면 0 · ""
         if(e.key==='colid')return o.col&&o.colWith||'';
+        if(e.key==='zpos')return o.kind==='m3d'?o.m3.z:0;
+        if(e.key==='zscale')return o.kind==='m3d'?o.m3.sz:0;
+        if(e.key==='angle')return o.angle||0;   // 2D 각도 (도 · 반시계 +)
+        if(e.key==='zvel')return o.kind==='m3d'&&o.m3.bvel?o.m3.bvel[2]:0;
         return e.key==='color'?o.color:e.key==='text'?textOf(o,e):o[e.key];
       }
       case 'objkeep':{
@@ -2860,11 +3597,15 @@ async function execProgram(prog,io,ctl){
         if(e.lnode)return ev(e.lnode,env).items.length;
         
         if(e.mod==='jawbreaker')return jawNow(e.name);
+        if(e.mod===BOX_ID)return JOOK_ROT?1:0;
         if(e.mod==='@dbg'){const d=dbgs.get(e.lib);if(e.name==='bugOn')return d&&d.on?1:0;if(e.name==='bugMsg')return d?d.msg:'';if(e.name==='bugLine')return d?d.line:0;if(e.name==='bugFile')return d?d.file:'';return d&&d.running>0&&!d.tk.dead?1:0;}
         if(e.mod===CAN_ID){   // can.ScreenClicked · can.MouseX · can.MouseY · can.SceneName
           if(e.name==='SceneName')return sceneOn?sceneNameOf.get(curScene)||'':'';
           if(!io.dis)return 0;
           if(e.name==='ScreenClicked')return io.dis.clicked?io.dis.clicked():0;
+          if(e.name==='Wheel')return io.dis.wheel?io.dis.wheel():0;
+          if(e.name==='TouchCount')return io.dis.touch?io.dis.touch(-1):0;
+          if(e.name.startsWith('Touch')){const t=io.dis.touch?io.dis.touch(+e.name[5]-1):null;if(!t)return 0;const w=toW(t[0],t[1]);return e.name[6]==='X'?w[0]:w[1];}
           const m0=io.dis.mouse?io.dis.mouse():[0,0],m=toW(m0[0],m0[1]);return e.name==='MouseX'?m[0]:m[1];   // 카메라가 있으면 세계 좌표
         }
         if(e.mod===DIS_ID){if(!disOn||!io.dis)return 0;const z=io.dis.size();return e.name==='idWidthmode'?(z[0]>=z[1]?1:0):e.name==='displayX'?z[0]:z[1];}
@@ -3033,6 +3774,11 @@ async function execProgram(prog,io,ctl){
       let g=1,pn=0;any=true;
       const so=objects.get(k.oid);
       if(!so||!live(so)||(k.obj&&!objects.has(k.obj)))g=0;   // 스피커가 지워졌거나 · 꺼졌거나 · 지금 장면에 없거나 · 귀속된 오브젝트가 없으면 무음 (페이드 없음)
+      else if(k.obj&&ojeOn){   // obJector: 3D — 듣는 곳 = 3D 카메라 · 거리 (단위 4 마다 반) · 좌우 = 카메라 오른쪽
+        let t=objects.get(k.obj);if(t&&t.kind==='f3d')t=objects.get(t.m3.owner);
+        const P=[t?t.pos.d[0]:so.pos.d[0],t?t.pos.d[1]:so.pos.d[1],t&&t.kind==='m3d'?t.m3.z:0],d=P.map((v,i)=>v-CAM3.eye[i]),f=CAM3.at.map((v,i)=>v-CAM3.eye[i]),r=[-f[2],0,f[0]],rl=Math.hypot(r[0],r[2]),dl=Math.hypot(...d),D=dl/4;
+        g=1/(1+D*D);pn=rl>1e-9&&dl>1e-9?Math.max(-1,Math.min(1,(d[0]*r[0]+d[2]*r[2])/rl/dl)):0;
+      }
       else if(k.obj){const dx=so.pos.d[0]-cx,dy=so.pos.d[1]-cy,d=Math.hypot(dx,dy)/hw;g=1/(1+d*d);pn=Math.max(-1,Math.min(1,dx/hw));}   // 공간 음향
       if(k.space.gain.value!==g)k.space.gain.value=g;
       if(k.pan&&k.pan.pan.value!==pn)k.pan.pan.value=pn;
@@ -3087,6 +3833,7 @@ async function execProgram(prog,io,ctl){
     if(/^spk\./.test(id))throw rt(`'spk.' 으로 시작하는 이름은 스피커 전용입니다 ('${id}') — 스피커는 sou.setSpeaker("이름"); 으로 만드세요`,n);
   }
   function inObj(o,x,y){   // 화면 좌표가 오브젝트 안 (원은 타원)
+    if(o.kind==='m3d'||o.kind==='f3d'){const k=camNow();if(k){x=(x-k.x)*k.z;y=(y-k.y)*k.z;}const h=io.dis&&io.dis.pick3d?io.dis.pick3d(x,y):null;return !!h&&(h.face===o.id||h.model===o.id);}   // 3D: 가장 앞의 면 (그린 삼각형 · 화면 좌표)
     if(o.ui){const k=camNow();if(k){x=(x-k.x)*k.z;y=(y-k.y)*k.z;}}   // UI: 세계 좌표 → 화면 좌표
     let dx=x-o.pos.d[0],dy=y-o.pos.d[1];const hw=Math.abs(o.scale.d[0])/2,hh=(o.kind==='text'?textH(o):Math.abs(o.scale.d[1]))/2;
     dx-=nudX(o);dy-=nudY(o);   // 기준점이 끝이면 가운데는 옆으로
@@ -3125,6 +3872,7 @@ async function execProgram(prog,io,ctl){
   }
   let spawnDepth=0;
   function born(o,n){   // 새 오브젝트: 부모 정하고 귀속된 파일 실행
+    if(ojeOn&&o.kind!=='m3d'&&o.kind!=='f3d')o.ui=true;   // obJector: 2D 는 UI 로만
     if(sceneOn&&!o.scenes)o.scenes=new Set([curScene]);   // 기본: 만든 장면에만 있음
     adopt(o);
     const L=prog.belongs.get(o.id);if(!L)return;
@@ -3151,6 +3899,7 @@ async function execProgram(prog,io,ctl){
   }
   // sendto 로 넘어가기: 넘기기 전에 정지 확인 → setTimeout(0) 뒤 (서로 계속 넘어가도 탭이 멈추지 않음)
   function sendLater(path){
+    if(path==null)return null;   // terminateThis: 넘어갈 곳 없이 그 run 만 끝
     if(halted)return Promise.reject(halted);
     if(ctl.stop)return Promise.reject(STOP);
     return new Promise(r=>setTimeout(r,0)).then(()=>{if(halted)throw halted;if(ctl.stop)throw STOP;return runTask(path);});
@@ -3351,6 +4100,7 @@ async function execProgram(prog,io,ctl){
         const old=m.d[k];m.d[k]=v;
         if(s.target.k==='objprop'){
           const o=objT(s.target,env);
+          if(s.target.key==='vel'&&o.kind==='m3d'){bodyV(o)[k]=v;return;}
           if(s.target.key==='vel')physKick(o);
           else{if(s.target.key==='pos')shiftKids(o.id,k===0?v-old:0,k===1?v-old:0);redraw();}
         }
@@ -3359,6 +4109,15 @@ async function execProgram(prog,io,ctl){
       case 'oassign':{
         if(s.target.k==='objvar'){const sl=ovSlot(s.target,env);sl.v=co(ev(s.expr,env),sl.ty);return;}
         const o=objT(s.target,env),v=ev(s.expr,env);
+        if(s.target.key==='zpos'||s.target.key==='zscale'){if(o.kind!=='m3d')throw rt(`'${o.id}' 은(는) 3D 모델이 아니라 ${s.target.key==='zpos'?'Zpos':'Zscale'} 이(가) 없습니다 (oje.setCube 등으로 만든 것만)`,s);if(s.target.key==='zpos')o.m3.z=+v;else o.m3.sz=+v;redraw();return;}
+        if(/^rot/.test(s.target.key)){   // jook.obj.id.angle.X = 각도; — 그 축의 회전을 바꿈 (도)
+          const M=o.kind==='f3d'?objOf(o.m3.owner,s):o;
+          if(M.kind!=='m3d')throw rt(`'${o.id}' 은(는) 3D 모델이 아니라 angle.X · Y · Z 가 없습니다 (oje.setCube 등으로 만든 것만)`,s);
+          if(!Number.isFinite(+v))throw rt('각도가 수가 아닙니다',s);M.m3.rot[+s.target.key[3]]=+v;redraw();return;
+        }
+        if(s.target.key==='zvel'){if(o.kind!=='m3d')throw rt(`'${o.id}' 은(는) 3D 모델이 아니라 Zvel 이 없습니다`,s);bodyV(o)[2]=+v;return;}
+        if(s.target.key==='vel'&&o.kind==='m3d'){const b=bodyV(o);b[0]=v.d[0];b[1]=v.d[1];return;}
+        if(s.target.key==='istrig'&&o.kind==='m3d'&&o.m3.btrig){o.m3.bisTrig=v!==0?1:0;if(!o.m3.bisTrig)o.m3.btrigId='';return;}
         if(s.target.key==='istrig'){trigOf(o,s);o.isTrig=v!==0?1:0;if(!o.isTrig)o.trigId='';return;}   // hold 트리거 풀기
         if(s.target.key==='color'){const cl=parseColor(v,s);if(cl===o.color)return;o.color=cl;}
         else if(s.target.key==='text'){textOf(o,s);if(o.text===String(v))return;o.text=String(v);}
@@ -3453,6 +4212,8 @@ async function execProgram(prog,io,ctl){
     const t=c.target;selfNow=env.self;
        // 식 안이면 돌려준 값 · 문장이면 버림
     if(t.mod==='store')return storeCall(t.name,c,env);   // Use Store call db;
+    if(t.mod===YUN_ID)return yunCall(c,env,t.name);
+    if(t.mod===BOX_ID)return boxCall(c,env,t.name);   // jook (obJector 의 3D 충돌)   // YunMint (obJector 의 3D 카메라)
     if(t.mod==='@belong'){   // dis.BelongObj("id"): 아직 귀속되지 않은 실행이면 지금부터 이 파일 전체가 그 오브젝트에 귀속
       if(t.name!=='BelongObj'||env.self!==null)return;   // 이미 귀속된 실행 (오브젝트가 생길 때 시작된 것 등)
       if(!objOn)throw rt(NOOBJ,c);
@@ -3615,6 +4376,7 @@ async function execProgram(prog,io,ctl){
           return;
         }
         case 'terminate':halted=halted||TERM;throw halted;
+        case 'terminateThis':throw new JBSend(null);   // 이 run{ } 하나만 끝 (sendto 와 같은 길 · 넘어갈 파일 없음 · run.c 의 S_DEAD)
         case 'sendto':   // 이 run 은 여기서 끝 — 그 파일로 넘어감 (돌아오지 않음)
           io.sys&&io.sys('→ sendto '+c.taskPath);
           throw new JBSend(c.taskPath);
@@ -3623,6 +4385,34 @@ async function execProgram(prog,io,ctl){
         case 'break':case 'return':
           if(c.ret)throw new JBRet(co(ev(c.args[0],env),c.retTy));   // return(값);
           throw new JBJump(t.name,c.jump);
+        case 'timeSetUtc':{const h=+ev(c.args[0],env);if(!(h>=-14&&h<=14))throw rt(`시차는 -14 ~ 14 시간입니다 (받은 값: ${fmtAny(h)})`,c.args[0]);JAW_UTC=h;return;}
+        case 'copyText':{   // 클립보드에 글자 넣기 (안 되면 execCommand("copy"))
+          const t=String(ev(c.args[0],env));
+          const old=()=>{try{const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();}catch(_){}};
+          try{if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t).catch(old);}catch(_){}
+          old();return;
+        }
+        case 'pasteText':{   // 클립보드의 글자 (비었거나 못 읽으면 "" · 최대 10 초)
+          const put=v=>{slotOf(c.asInfo,c.asName,env,c).v=typeof v==='string'?v:'';};
+          let pr;try{pr=navigator.clipboard&&navigator.clipboard.readText?navigator.clipboard.readText():null;}catch(_){pr=null;}
+          if(!pr){put('');return;}
+          return Promise.race([pr.catch(()=>''),new Promise(r=>setTimeout(()=>r(''),10000))]).then(put);
+        }
+        case 'textInput':{   // 기기의 입력기 (한글 등) 로 글자를 받음 — 숨은 글 상자 · 화면을 누르면 거기에 초점 (폰은 화상 키보드)
+          const on=ev(c.args[0],env)!==0;TI.on=on;
+          if(on&&!TI.ta&&typeof document!=='undefined'){
+            const ta=document.createElement('textarea');TI.ta=ta;ta.setAttribute('autocomplete','off');ta.setAttribute('autocapitalize','off');ta.spellcheck=false;
+            ta.style.cssText='position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;resize:none;z-index:-1';
+            ta.addEventListener('input',()=>{if(!TI.on)return;if(TI.done){ta.value=TI.text;return;}TI.text=ta.value.replace(/\r?\n/g,'');});
+            ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(TI.on)TI.done=1;}});
+            document.body.appendChild(ta);
+            const foc=()=>{if(TI.on)setTimeout(()=>ta.focus({preventScroll:true}),0);};
+            const cv=document.getElementById('discv')||document.querySelector('canvas');if(cv){cv.addEventListener('mousedown',foc);cv.addEventListener('touchend',foc);}
+          }
+          if(TI.ta){if(on){TI.ta.value=TI.text;TI.ta.focus({preventScroll:true});}else TI.ta.blur();}
+          return;
+        }
+        case 'setInput':{const v=String(ev(c.args[0],env));TI.text=v;TI.done=0;if(TI.ta)TI.ta.value=v;return;}
         case 'throw':throw rt(String(ev(c.args[0],env)),c);   // throw("메시지"); — 일부러 오류
         case 'deBug':{
           if(bg.size>=64)throw rt('setup 으로 동시에 실행 중인 파일이 너무 많습니다 (최대 64개)',c);
@@ -3708,9 +4498,17 @@ async function execProgram(prog,io,ctl){
         }
         animes.set(id,{frames:L.items.slice(),ms});return;
       }
+      if(t.name==='rotateTexture'){   // mag.rotateTexture("id", 각도); — 텍스쳐만 그 각도만큼 더 돌림 (시계 반대 방향 + · 오브젝트 · 모양은 그대로 · 밖으로 나간 모서리는 잘림 · 빈 곳은 투명)
+        const o=objOf(idArg(c,0,env),c);
+        if(o.kind==='text'||o.kind==='none')throw rt(`'${o.id}' 은(는) ${o.kind==='text'?'글자':'보이지 않는'} 오브젝트라 텍스쳐를 입힐 수 없습니다 (사각형 · 원 · 다각형만)`,c);
+        const a=+ev(c.args[1],env);if(!isFinite(a))throw rt('각도가 수가 아닙니다',c.args[1]);
+        let r=((o.texRot||0)+a)%360;if(r<0)r+=360;if(Math.abs(r)<1e-9||Math.abs(r-360)<1e-9)r=0;
+        if(r!==(o.texRot||0)){o.texRot=r;redraw();}
+        return;
+      }
       if(t.name==='wearTexture'||t.name==='applyAnime'||t.name==='runAnime'||t.name==='breakAnime'){
         const o=objOf(idArg(c,0,env),c);
-        if(o.kind==='text'||o.kind==='none'||o.kind==='poly')throw rt(`'${o.id}' 은(는) ${o.kind==='text'?'글자':o.kind==='poly'?'다각형':'보이지 않는'} 오브젝트라 텍스쳐를 입힐 수 없습니다 (사각형 · 원만)`,c);
+        if(o.kind==='text'||o.kind==='none')throw rt(`'${o.id}' 은(는) ${o.kind==='text'?'글자':'보이지 않는'} 오브젝트라 텍스쳐를 입힐 수 없습니다 (사각형 · 원 · 다각형만)`,c);
         if(t.name==='breakAnime'){animeStop(o);return;}   // 지금 프레임에서 멈춤 (그 텍스쳐 그대로)
         if(t.name==='wearTexture'){   // 텍스쳐 입히기 (애니메이션은 멈춤) · "" = 벗기기
           animeStop(o);const tid=String(ev(c.args[1],env));
@@ -3727,7 +4525,7 @@ async function execProgram(prog,io,ctl){
       }
       // setObjTexture("id", "파일id", [x1, y1], [x2, y2]) — 이미지의 그 부분을 오브젝트에 입힘 (색은 #ffffff → 색 효과)
       const o=objOf(idArg(c,0,env),c),tid=String(ev(c.args[1],env)),a=ev(c.args[2],env),b=ev(c.args[3],env);
-      if(o.kind==='text'||o.kind==='none'||o.kind==='poly')throw rt(`'${o.id}' 은(는) ${o.kind==='text'?'글자':o.kind==='poly'?'다각형':'보이지 않는'} 오브젝트라 텍스쳐를 입힐 수 없습니다 (사각형 · 원만)`,c);
+      if(o.kind==='text'||o.kind==='none')throw rt(`'${o.id}' 은(는) ${o.kind==='text'?'글자':'보이지 않는'} 오브젝트라 텍스쳐를 입힐 수 없습니다 (사각형 · 원 · 다각형만)`,c);
       if(!tid){if(o.texture){texOff(o);delete o.texture;redraw();}return;}   // "" = 텍스쳐 벗기기
       const path=imgAlias.get(tid);
       if(!path||!IMG_RE.test(path))throw rt(`'${tid}' 은(는) 이미지 이름이 아닙니다 (mag.importFile("경로") save as ("${tid}"); 로 먼저 이름을 붙이세요)`,c.args[1]);
@@ -3911,6 +4709,20 @@ async function execProgram(prog,io,ctl){
     }
     if(t.mod===COL_ID){
       if(t.name==='setLink')return setLink(c,env);
+      if(t.name==='setMaterial')return matSet(c,env);
+      if(t.name==='setObjMaterialAs'){const o=objOf(idArg(c,0,env),c),m=matOf(c,env,1);o.cFric=m.f;o.cFricSet=1;o.cDens=m.d;o.cMassSet=0;if(o.col)o.col.e=m.e;else o.colE=m.e;return;}
+      if(t.name==='setCenter'||t.name==='setMassCenter'){   // 무게 중심 (콜라이더 가운데 기준 · 돌리기 전 좌표) — 정하면 회전 물리가 켜짐
+        const o=objOf(idArg(c,0,env),c);let v;curObj=o;try{v=ev(c.args[1],env);}finally{curObj=null;}
+        if(!o.col)throw rt(`'${o.id}' 에 콜라이더가 없습니다 (col.setCollider 로 먼저 붙이십시오)`,c);
+        o.cCom=[v.d[0],v.d[1]];o.cRot=1;physKick(o);return;
+      }
+      if(t.name==='setSpin'){const o=objOf(idArg(c,0,env),c),w=+ev(c.args[1],env);if(!Number.isFinite(w))throw rt('각속도가 수가 아닙니다',c.args[1]);o.angVel=w*D2R;physKick(o);return;}
+      if(t.name==='setMass'){const o=objOf(idArg(c,0,env),c),m=+ev(c.args[1],env);if(!(m>0)||!Number.isFinite(m))throw rt(`질량은 0 보다 커야 합니다 (받은 값: ${fmtAny(m)})`,c.args[1]);o.cMass=m;o.cMassSet=1;return;}
+      if(t.name==='push'){   // 충격량 (질량 × 속도) — 무거우면 덜 움직임
+        const o=objOf(idArg(c,0,env),c);let J;curObj=o;try{J=ev(c.args[1],env);}finally{curObj=null;}
+        if(o.anchored)return;
+        const im=o.col?colInvM(o,1):1;o.vel={r:1,c:2,d:[o.vel.d[0]+J.d[0]*im,o.vel.d[1]+J.d[1]*im]};physKick(o);return;
+      }
       if(t.name==='setVelocity'){
         const o=objOf(idArg(c,0,env),c);
         let v;curObj=o;try{v=ev(c.args[1],env);}finally{curObj=null;}   // 행렬 안의 obj.Xvel · obj.Yvel = 지금 속도
@@ -3963,6 +4775,7 @@ async function execProgram(prog,io,ctl){
       return;
     }
     if(t.mod===DIS_ID){
+      if(c.oje&&ojeOn){const r=ojeCall(c,env,t.name);if(r!==OJE_NO)return r;}
       switch(t.name){
         case 'setDisplay':disOn=true;if(io.dis)io.dis.open();return;
         case 'waitF':return waitFrames(ev(c.args[0],env),env.tk,env);   // 화면 프레임 n 개만큼 기다림
@@ -4087,6 +4900,8 @@ async function execProgram(prog,io,ctl){
         }
         case 'removeObj':{   // 오브젝트 지우기 — 자식은 남고 부모 관계만 풀림
           const o=objOf(idArg(c,0,env),c);
+          if(o.kind==='f3d')throw rt(`'${o.id}' 은(는) 3D 모델의 면이라 따로 지울 수 없습니다 — 모델 ('${o.m3.owner}') 을 지우거나 투명도를 0 으로`,c);
+          if(o.kind==='m3d')for(const fid of o.m3.fids){if(kids.has(o.id))kids.get(o.id).delete(fid);objects.delete(fid);}
           const a=anims.get(o.id);if(a){anims.delete(o.id);a.res();if(a.first){const f=a.first;a.first=null;f();}}
           for(const [key,w] of tweens)if(w.o===o){tweens.delete(key);w.res();}
           if(o.parent&&kids.has(o.parent))kids.get(o.parent).delete(o.id);
@@ -4104,6 +4919,7 @@ async function execProgram(prog,io,ctl){
           if(/^<.+>$/.test(id))throw rt('새 id 에는 태그 ("<태그>") 를 쓸 수 없습니다',c.args[1]);
           camName(id,c);
           if(s0.cam||s0.spk)throw rt(`카메라 · 스피커는 복제할 수 없습니다 ('${s0.id}')`,c);
+          if(s0.kind==='f3d')throw rt(`'${s0.id}' 은(는) 3D 모델의 면이라 복제할 수 없습니다 — 모델 ('${s0.m3.owner}') 을 복제하십시오`,c);
           if(objects.has(id))throw rt(`'${id}' 오브젝트가 이미 있습니다 — 복제는 새 id 로 만듭니다`,c.args[1]);
           const o={...s0,id,pos:matCopy(s0.pos),scale:matCopy(s0.scale),vel:s0.vel?matCopy(s0.vel):{r:1,c:2,d:[0,0]}};
           for(const k of Object.keys(o))if(k.startsWith('_'))delete o[k];   // 그리기 캐시
@@ -4112,6 +4928,8 @@ async function execProgram(prog,io,ctl){
           if(s0.col)o.col={...s0.col};if(s0.trig)o.trig={...s0.trig};
           objects.set(id,o);
           if(o.parent){if(!kids.has(o.parent))kids.set(o.parent,new Set());kids.get(o.parent).add(id);}
+          if(s0.kind==='m3d'){o.m3={...s0.m3,rot:s0.m3.rot.slice(),fids:s0.m3.fids.map((_,k)=>`${id}_${k+1}`)};   // 3D 모델: 면도 새 id 로 (색 · 투명도 · 텍스쳐 그대로)
+            o.m3.fids.forEach((_,k)=>{const sf=objects.get(s0.m3.fids[k]);const f=faceNew(o,k,sf?sf.color:s0.color,null);if(sf){f.texture=sf.texture;f.texRot=sf.texRot;f.alpha=sf.alpha;if(sf.tags)f.tags=new Set(sf.tags);}});}
           if(o.col)physKick(o);redraw();
           const made=[];for(const i of s0.insts||[])if(!i.rt){const n=initInst(o,i.path);if(n)made.push(n);}
           for(const i of made)if(!i.tk.dead)startInst(o,i);
@@ -4219,6 +5037,14 @@ async function execProgram(prog,io,ctl){
           if(ms<0)throw rt(`이동 시간은 0 이상이어야 합니다 (받은 값: ${ms})`,c.forExpr);
           if(ms===0){if(!pathBlocked(o,to.d))setMat(o,'pos',to);return;}   // 움직이는 쪽에 벽이 있으면 그대로
           return moveAnim(o,to,ms,false,easeOf(c,env));
+        }
+        case 'moveEase':{   // dis.moveEase("id", [x, y], 종류) for ms; — 곡선을 골라 이동 (끝날 때까지 기다림 · for 가 없으면 1000ms)
+          const o=objOf(idArg(c,0,env),c);
+          let to;curObj=o;
+          try{to=matCopy(ev(c.args[1],env));}finally{curObj=null;}
+          const ez=easeN(c,env),ms=easeMs(c,env);
+          if(ms===0){if(!pathBlocked(o,to.d))setMat(o,'pos',to);return;}
+          return moveAnim(o,to,ms,false,EASE_N[ez]);
         }
         case 'getVar':{
           const o=objOf(idArg(c,0,env),c),nm=ev(c.args[1],env),pv=parseObjVar(nm);
@@ -4458,11 +5284,14 @@ const JB_KEY_TERM=[
 '    pthread_mutex_lock(&jb_kmx); jb_termStart(); pthread_mutex_unlock(&jb_kmx);',
 '    char b[24]; return jb_vkOn(jb_kcanon(name, b));',
 '}'];
+// C 변환이 아직 모르는 명령 (0.9.2 · 0.9.3 에 Lite 에 들어온 것) — 조용히 빠지지 않게 오류
+const C_NEW=new Set(['colliders.setMaterial','colliders.setObjMaterialAs','colliders.setCenter','colliders.setMassCenter','colliders.setMass','colliders.push','colliders.setSpin','DisPlayer.moveEase','jawbreaker.timeSetUtc','jawbreaker.copyText','jawbreaker.pasteText','jawbreaker.textInput','jawbreaker.setInput','jawbreaker.terminateThis']);
 function genC(prog){
+  if(prog.oje)throw new JBError('C 변환은 아직 obJector (3D) 를 지원하지 않습니다 (편집기 · HTML 내보내기 · jdh build exe 에서 실행됨)',1,prog.mainPath);
   {const walk=l=>{for(const x of l||[]){if((x.k==='var'&&x.ty==='data')||(x.k==='func'&&(x.params||[]).some(q=>q.ty==='data')))throw new JBError('C 변환은 아직 data 형식을 지원하지 않습니다 (편집기 · HTML 내보내기 · jdh build exe 에서 실행됨)',x.line,x.file);walk(x.body);walk(x.then);walk(x.else);}};for(const m of [...prog.libs,...prog.tasks.values()])walk(m.ast);}
   for(const m of prog.tasks.values()){   // 객체지향 (.jb 의 func · 메서드 · jaw.extends · cloneObj) 은 아직 C 변환이 안 됨
     const f=m.ast.find(x=>x.k==='func');if(f)throw new JBError('C 변환은 아직 .jb 파일의 func (메서드) 를 지원하지 않습니다 (편집기 · HTML · EXE 에서만 실행됨)',f.line,m.file);
-    walkCalls(m.ast,c=>{if(c.target&&(c.target.mod==='@meth'||(c.target.mod==='jawbreaker'&&c.name==='extends')||(c.target.mod===DIS_ID&&c.name==='cloneObj')))throw new JBError(`C 변환은 아직 ${c.target.mod==='@meth'?'오브젝트의 메서드':c.name} 를 지원하지 않습니다 (편집기 · HTML · EXE 에서만 실행됨)`,c.line,c.file||m.file);});
+    walkCalls(m.ast,c=>{if(c.target&&(c.target.mod==='@meth'||(c.target.mod==='jawbreaker'&&c.name==='extends')||(c.target.mod===DIS_ID&&c.name==='cloneObj')||C_NEW.has(c.target.mod+'.'+c.target.name)))throw new JBError(`C 변환은 아직 ${c.target.mod==='@meth'?'오브젝트의 메서드':c.name} 를 지원하지 않습니다 (편집기 · HTML · EXE 에서만 실행됨)`,c.line,c.file||m.file);});
   }
   
   const used={wait:false,cat:false,set:false,ls:false,li:false,lf:false,exit:false,send:false,thread:false,dis:false,ttf:false,img:false};
@@ -4570,7 +5399,7 @@ function genC(prog){
         if(e.lnode)return `${lv(e.lnode)}.n`;
         if(e.mod===DIS_ID){D();return e.name==='idWidthmode'?'jb_widthmode()':e.name==='displayX'?'jb_disw()':'jb_dish()';}
         if(e.mod==='jawbreaker'){used.now=true;const k=JAW_NOW_I.indexOf(e.name);return k===8?'jb_now(8)':`((int)jb_now(${k}))`;}
-        if(e.mod===CAN_ID){D();return {ScreenClicked:'jb_clicked()',MouseX:'jb_mousex()',MouseY:'jb_mousey()',SceneName:'jb_scenename()'}[e.name];}
+        if(e.mod===CAN_ID){D();const r={ScreenClicked:'jb_clicked()',MouseX:'jb_mousex()',MouseY:'jb_mousey()',SceneName:'jb_scenename()'}[e.name];if(!r)throw new JBError(`C 변환은 아직 can.${e.name} 을(를) 지원하지 않습니다 (편집기 · HTML · EXE 에서만 실행됨)`,e.line,e.file);return r;}
         if(e.info&&e.info.kind==='public')return vname(e.info);
         return `g_${cid(e.mod)}_${cid(e.name)}`;
       case 'un':return `(${e.op}${cx(e.e)})`;
@@ -4699,6 +5528,8 @@ function genC(prog){
       case 'setCollider':case 'setColider':return withIds(A[2],L,id=>`jb_setCollider(${msrc(A[0])}, ${msrc(A[1])}, ${id}, ${cx(A[3])}, ${cx(A[4])}, ${ln});`);
       case 'setTrigger':return withIds(A[2],L,id=>`jb_setTrigger(${msrc(A[0])}, ${msrc(A[1])}, ${id}, ${cx(A[3])}, ${ln});`);
       case 'setColliderVisible':return L(`jb_colVisible(${cx(A[0])});`);
+      case 'setMaterial':case 'setObjMaterialAs':case 'setCenter':case 'setMassCenter':case 'setMass':case 'push':case 'setSpin':
+        throw new JBError(`C 변환은 아직 col.${t.name} (질량 · 머티리얼 · 회전 물리) 를 지원하지 않습니다 (편집기 · HTML 내보내기 · jdh build exe 에서 실행됨)`,s.line,s.file);
       case 'setGravity':return L(`jb_setGravity(${cx(A[0])});`);
     }
     switch(t.name){
