@@ -136,6 +136,11 @@ run{
     mag.importFile("assets/textures/ui/lab_door_l.png") save as ("labDoorL");   // 연구소 자동문 (문 밖 타일 그림 그대로)
     mag.importFile("assets/textures/ui/lab_door_r.png") save as ("labDoorR");   // 1번도로 입구의 경비원 (DPPt 경찰관 필드 스프라이트 · 0 번 색만 투명)
     mag.importFile("assets/textures/npc/fat_man.png") save as ("npcFatMan");   // 필드의 사람: 과학의 힘 아저씨 (DPPt 필드 스프라이트 · lib/fieldNpc.jbl)   // 필드에 놓인 도구 (lib/fieldItem.jbl)
+    var int call dw0 = 0;   // 화면 크기가 잡힐 때까지 (Dev. 의 Emulator 탭 등 화면이 늦게 붙는 경우 · 최대 2 초) — UI 크기가 화면 크기에 비례하므로
+    loop ([dis.displayX <= 0] or [dis.displayY <= 0]) and [dw0 < 120]{
+        dis.waitF(1);
+        dw0 = dw0 + 1;
+    }
     setup("assets/codes/ui/mainScreen.jb");
     setup("assets/codes/frameCounter.jb");
 }

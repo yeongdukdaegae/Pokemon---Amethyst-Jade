@@ -42,6 +42,12 @@ run{
     sou.setFadeout("main2", 1000);
     sou.repeatPart("main2", "opening", 67000, -1);
     dis.setupObject();
+    // 화면 크기가 아직 0 이면 (Dev. 의 Emulator 탭처럼 화면이 늦게 붙는 경우) 잡힐 때까지 잠깐 기다림 (최대 2 초)
+    var int call dw = 0;
+    loop ([dis.displayX <= 0] or [dis.displayY <= 0]) and [dw < 120]{
+        dis.waitF(1);
+        dw = dw + 1;
+    }
     // 가로 · 세로 화면에 맞춘 크기 · 위치 — 리셋 안내는 시작 버튼 위 20 픽셀 (글자 사이 간격)
     if [dis.idWidthmode == 1]{
         btnSize = 40 * dis.displayY / 720.0;   // 화면 높이에 비례 (예전: 높이 720 고정)
@@ -55,6 +61,10 @@ run{
         reloadSave = 0;
         setup("assets/codes/loadManager.jb");
         wait(100);
+    }
+    if [btnSize < 4]{   // 그래도 화면 크기를 못 받았으면 (0) 예전 크기로
+        btnSize = 40;
+        btnY = -180;
     }
     resetSize = btnSize * 0.7;
     dis.setText([0, btnY], lang[1], "startButton", btnSize, false, "#efefef");

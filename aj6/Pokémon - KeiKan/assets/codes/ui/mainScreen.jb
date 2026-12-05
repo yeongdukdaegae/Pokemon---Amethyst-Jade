@@ -14,7 +14,7 @@ run{
     dis.setupObject();
     sou.setSpeaker("main");
     sou.playSfx("main", "opening", 67000);
-    dis.setRenderLimit(2000);
+    dis.setRenderLimit(floor(sqrt(dis.displayX * dis.displayX + dis.displayY * dis.displayY) / 2 * 1.15));   // 그리는 반지름 (화면 단위): 화면 대각선의 반 + 15% — 화면 밖 오브젝트는 그리지 않음 (0 = 제한 없음 · 화면 크기를 못 받았을 때)
     sou.setFadeout("main", 1000);
     dis.setDisplayColor("#000000");
     if(dis.idWidthmode == 1){

@@ -46,6 +46,9 @@ var public float call lightY;
 var public float call lightW;
 var public float call lightH;
 var public int call outdoor;   // 1 = 실외 (시간에 따른 빛 효과 · timeManager.jb)
+var int call trSeenC = -9999;   // 트레이너 시선을 마지막으로 살핀 칸 · 장소 (칸이 바뀌었을 때만 다시 살핌)
+var int call trSeenR;
+var int call trSeenP;
 var int call battleOn;   // 배틀 진입 (X · Z): 0 = 봉인 (지금) · 1 = 켬
 var int call trBackK;   // 배틀 뒤 원래 자리로 돌아갈 트레이너 (사람 번호) · 그 자리
 var int call trBackC;
@@ -1481,9 +1484,15 @@ run{
             }
         }
         // ── 트레이너 (lib/fieldNpc.jbl 의 npKind 7): 보는 쪽으로 4 칸 안에 플레이어가 들어오면 (막힌 칸이 없을 때) "!" → 다가와서 대사 → 배틀 · Z 로 말을 걸어도 배틀 ──
-        if [canMove == 1] and [storyGo == 0] and [trTalk == 0] and [place != 12]{   // 유풍체육관 안은 발판에 올라서면 (위)
-            var int call tpc = floor((obj.prtg.Xpos - fsOx) / 16.0 + fsZx + 0.5);
-            var int call tpr = floor(fsZy + 0.5 - (obj.prtg.Ypos - fsOy) / 16.0);
+        var int call tpc = floor((obj.prtg.Xpos - fsOx) / 16.0 + fsZx + 0.5);
+        var int call tpr = floor(fsZy + 0.5 - (obj.prtg.Ypos - fsOy) / 16.0);
+        if [canMove == 0]{   // 못 움직이는 동안 (대화 · 메뉴 · 배틀) 뒤에는 같은 칸이어도 다시 살핌
+            trSeenC = -9999;
+        }
+        if [canMove == 1] and [storyGo == 0] and [trTalk == 0] and [place != 12] and ([tpc != trSeenC] or [tpr != trSeenR] or [place != trSeenP]){   // 유풍체육관 안은 발판에 올라서면 (위) · 칸을 옮겼을 때만 살핌 (매 프레임 모든 사람을 훑지 않게)
+            trSeenC = tpc;
+            trSeenR = tpr;
+            trSeenP = place;
             var int call tk = 1;
             loop [tk <= npKind.length]{
                 if [npKind[tk] == 7] and [npPlace[tk] == place] and [trDone.find(npTr[tk]) == 0]{
