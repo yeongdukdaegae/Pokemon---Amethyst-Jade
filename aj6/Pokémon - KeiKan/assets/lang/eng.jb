@@ -2077,7 +2077,7 @@ run{
     engLang[1224] = "Overcharge";   // 오리지널 기술
     engLang[1225] = "Brainstorm";   // 오리지널 기술
     engLang[1222] = "Hydro Ball";   // 오리지널 기술
-    engLang[1226] = "Polter Wave";   // 오리지널 기술
+    engLang[1226] = "Goo Grab";   // 오리지널 기술
     // 기술 설명: lang[2000 + 기술 id] (한 줄 · 화면에서 상자 폭에 맞춰 줄바꿈) — 9세대 일부 · 오리지널 기술은 직접 번역 · 작성
     engLang[2001] = "The target is physically pounded with a long tail, a foreleg, or the like.";
     engLang[2002] = "The target is attacked with a sharp chop. Critical hits land more easily.";

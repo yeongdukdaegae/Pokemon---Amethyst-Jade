@@ -4739,7 +4739,7 @@ func spFx(int mv, float ax, float ay, float tx, float ty, float s){
     if [mv == 406]{   // 용의파동: 푸른 보랏빛 고리가 줄지어 날아감
         spPulse(ax, ay, tx, ty, s, "#d0c8ff", "#5a4aff", 0.085, 24, 0);
     }
-    if [mv == 926]{   // 영령파동: 희푸른 보랏빛 영령의 고리가 넘실거리며 (물결) 줄지어 날아감
+    if [mv == 926]{   // 영력그랩: 희푸른 보랏빛 영령의 고리가 넘실거리며 (물결) 줄지어 날아감
         spPulse(ax, ay, tx, ty, s, "#e6d8ff", "#8a3cff", 0.09, 24, 1);
     }
     if [mv == 925]{   // 브레인스톰: 사념 파동 → 상대 둘레에 에스퍼 구슬 8 개 → 꽂히며 폭발
