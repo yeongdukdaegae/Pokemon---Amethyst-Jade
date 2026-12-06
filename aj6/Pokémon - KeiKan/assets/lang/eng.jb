@@ -2932,5 +2932,5 @@ run{
     engLang[2924] = "The user unleashes all the electricity stored in its body at once. The recoil from this move harshly lowers the user's Sp. Atk stat.";
     engLang[2925] = "The user gathers its psychic power in one place and scrambles the target's thoughts. This harshly lowers the user's Sp. Atk stat.";
     engLang[2922] = "The user gathers a lot of water into a small ball and fires it all at once. This has a 20%% chance of lowering the target's Sp. Def stat.";
-    engLang[2926] = "The user attacks by unleashing the power of spirits like a pulsing wave.";
+    engLang[2926] = "The user grabs the target with spiritual power to attack it.";
 }

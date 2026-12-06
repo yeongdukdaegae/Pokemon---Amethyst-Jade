@@ -860,7 +860,7 @@ var public list call mvMalignantChain;   // 919 악독사슬 · Malignant Chain
 var public list call mvRockDown;   // 920 록다운 · Rock Down (남로쿠 계열 전용기 · 이 게임 오리지널)
 var public list call mvFlameClaw;   // 921 플레임클로 · Flame Claw (묘힛 계열 전용기 · 확정 화상)
 var public list call mvWindSlash;   // 923 바람베기 · Wind Slash (찌르호크 계열 전용기 · 급소에 맞기 쉬움 · 베기 + 바람 · 비접촉)
-var public list call mvGooGrab;   // 926 영력그랩 · Goo Grab (고스트 · 특수 · 파동 · 이 게임 오리지널)
+var public list call mvGooGrab;   // 926 영력그랩 · Goo Grab (고스트 · 특수 · 영력의 손으로 붙잡음 · 이 게임 오리지널)
 var public list call mvBrainstorm;   // 925 브레인스톰 · Brainstorm (에스퍼 · 쓰면 자신의 특공이 크게 떨어짐 · 이 게임 오리지널)
 var public list call mvOvercharge;   // 924 오버차지 · Overcharge (오버히트의 전기 판 · 쓰면 자신의 특공이 크게 떨어짐)
 var public list call mvHydroBall;   // 922 하이드로볼 · Hydro Ball (한달 계열 전용기 · 20% 상대 특방 -1)
@@ -3547,7 +3547,6 @@ run{
     moveFlags[918] = 1;   // 기선제압
     moveFlags[921] = 33;   // 플레임클로: 접촉 (1) + 베기 (32)
     moveFlags[922] = 16;   // 하이드로볼: 파동
-    moveFlags[926] = 16;   // 영력그랩: 파동
     moveFlags[923] = 160;   // 바람베기: 베기 (32) + 바람 (128) · 비접촉
     moveFlags[585] = 64;   // 문포스: 탄 (이 게임만의 분류 · 본가에서는 분류 없음)
 

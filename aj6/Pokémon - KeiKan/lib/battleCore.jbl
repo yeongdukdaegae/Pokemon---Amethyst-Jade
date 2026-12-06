@@ -4037,6 +4037,32 @@ func spHand(int mv, float ax, float ay, float tx, float ty, float s){
         spImpact(tx, ty, st, 0, "#ffffff", 0.55, 2, 0);
         stFade(1, 6);
     }
+    if [mv == 926]{   // 영력그랩: 영력으로 된 보랏빛 손이 맞는 쪽 위에서 스르륵 나타나 내려와 움켜쥠 → 부들부들 → 보랏빛으로 터짐
+        var string call ggid = sprId(tx, ty);
+        hdMake(1, tx, ty + st * 0.3, hd * 1.45, 5, 1);
+        dis.setObjColor("sta1", "#c9a8ff");   // 손을 영력 빛 (보라) 으로
+        dis.setGlow("sta1", "#8a3cff", st * 0.14);
+        dis.setObjAlpha("sta1", 0);
+        var int call ggi = 1;
+        loop [ggi <= 16]{   // 위에서 반투명하게 나타나며 내려옴
+            var float call ggt = ggi / 16.0;
+            dis.setObjPos("sta1", [tx + sin(ggt * 360) * st * 0.03, ty + st * (0.3 - 0.25 * ggt)]);
+            dis.setObjAlpha("sta1", floor(210 * ggt));
+            wait(16);
+            ggi = ggi + 1;
+        }
+        wait(180);
+        ggi = 1;
+        loop [ggi <= 18]{   // 꽉 움켜쥐고 부들부들
+            dis.setObjPos(ggid, [tx + sin(ggi * 90) * st * 0.022, ty]);
+            dis.setObjPos("sta1", [tx + sin(ggi * 90 + 90) * st * 0.016, ty + st * 0.05]);
+            wait(16);
+            ggi = ggi + 1;
+        }
+        dis.setObjPos(ggid, [tx, ty]);
+        spBurst(tx, ty, st, st * 0.06, st * 0.36, "#e6d8ff", "#8a3cff", 12);
+        stFade(1, 8);
+    }
     if [mv == 251]{   // 집단구타: 여기저기서 주먹이 퍽퍽
         var int call bi = 1;
         loop [bi <= 4]{
@@ -4739,9 +4765,6 @@ func spFx(int mv, float ax, float ay, float tx, float ty, float s){
     if [mv == 406]{   // 용의파동: 푸른 보랏빛 고리가 줄지어 날아감
         spPulse(ax, ay, tx, ty, s, "#d0c8ff", "#5a4aff", 0.085, 24, 0);
     }
-    if [mv == 926]{   // 영력그랩: 희푸른 보랏빛 영령의 고리가 넘실거리며 (물결) 줄지어 날아감
-        spPulse(ax, ay, tx, ty, s, "#e6d8ff", "#8a3cff", 0.09, 24, 1);
-    }
     if [mv == 925]{   // 브레인스톰: 사념 파동 → 상대 둘레에 에스퍼 구슬 8 개 → 꽂히며 폭발
         spBrainstorm(ax, ay, tx, ty, s);
     }
@@ -4754,7 +4777,7 @@ func spFx(int mv, float ax, float ay, float tx, float ty, float s){
     if [mv == 564]{   // 끈적끈적네트: 커다란 거미줄을 던져 덮음
         spHazThrow(4, ax, ay, tx, ty, s);
     }
-    var list call hdMv = [1, 3, 292, 358, 238, 530, 395, 382, 918, 68, 279, 185, 364, 168, 712, 289, 462, 251, 374, 509, 227, 269, 270, 607, 271, 415, 321, 511, 516];   // 손 기술 (spHand · fx_hand.png)
+    var list call hdMv = [926, 1, 3, 292, 358, 238, 530, 395, 382, 918, 68, 279, 185, 364, 168, 712, 289, 462, 251, 374, 509, 227, 269, 270, 607, 271, 415, 321, 511, 516];   // 손 기술 (spHand · fx_hand.png)
     if [hdMv.find(mv) != 0]{
         spHand(mv, ax, ay, tx, ty, s);
     }
