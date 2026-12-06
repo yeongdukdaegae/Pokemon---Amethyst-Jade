@@ -2134,7 +2134,7 @@ run{
     engLang[2054] = "The user cloaks itself and its allies in a white mist that prevents any of their stats from being lowered for five turns.";
     engLang[2055] = "The target is blasted with a forceful shot of water.";
     engLang[2056] = "The target is blasted by a huge volume of water launched under great pressure.";
-    engLang[2057] = "The user attacks everything around it by swamping its surroundings with a giant wave.";
+    engLang[2057] = "The user attacks everything around it by swamping its surroundings with a giant wave. This may also confuse the target.";
     engLang[2058] = "The target is struck with an icy-cold beam of energy. This may also leave the target frozen.";
     engLang[2059] = "A howling blizzard is summoned to strike opposing Pokémon. This may also leave the opposing Pokémon frozen.";
     engLang[2060] = "The target is attacked with a peculiar ray. This may also confuse the target.";
@@ -2930,5 +2930,5 @@ run{
     engLang[2923] = "The user slashes the target with a razor-sharp gust of wind. Critical hits land more easily.";
     engLang[2924] = "The user unleashes all the electricity stored in its body at once. The recoil from this move harshly lowers the user's Sp. Atk stat.";
     engLang[2925] = "The user gathers its psychic power in one place and scrambles the target's thoughts. This harshly lowers the user's Sp. Atk stat.";
-    engLang[2922] = "The user gathers a lot of water into a small ball and fires it all at once. This has a 33%% chance of confusing the target.";
+    engLang[2922] = "The user gathers a lot of water into a small ball and fires it all at once. This has a 20%% chance of lowering the target's Sp. Def stat.";
 }
