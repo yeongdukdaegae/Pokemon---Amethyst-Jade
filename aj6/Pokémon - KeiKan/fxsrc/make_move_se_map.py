@@ -12,6 +12,7 @@ def se_ms(n):   # 효과음 길이 (ms) — 맞는 소리를 기술 효과음 �
 
 MAN = {
  'Brainstorm': 'psybeam',
+ 'PolterWave': 'nightmare',
  'Pound': 'comet_punch', 'KarateChop': 'vital_throw', 'MegaPunch': 'mega_kick2', 'IcePunch': 'icy_wind', 'ThunderPunch': 'thunderbolt2',
  'ViceGrip': 'vicegrip', 'Guillotine': 'vicegrip', 'Whirlwind': 'gust2', 'Slam': 'take_down', 'VineWhip': 'bind', 'Stomp': 'mega_kick2',
  'DoubleKick': 'jump_kick', 'RollingKick': 'mega_kick2', 'HighJumpKick': 'jump_kick', 'FuryAttack': 'horn_attack', 'HornDrill': 'horn_attack',
